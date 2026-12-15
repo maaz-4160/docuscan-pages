@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "com.maaz.docuscan",
+        "sha256_cert_fingerprints": ["73:DF:DB:BE:34:DD:C8:AA:AA:B8:FB:BA:25:9A:A6:AA:84:5B:39:BC:A6:AB:0A:A1:2A:79:8C:0E:99:E7:CC:FD"]
+      }
+    }]

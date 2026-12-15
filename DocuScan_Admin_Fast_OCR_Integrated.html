@@ -1,0 +1,1595 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>DocuScan Pro - Admin</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Arial, sans-serif; }
+        body { background-color: #0B1120; color: white; padding-bottom: 80px; }
+        
+        .header { display: flex; justify-content: space-between; align-items: center; padding: 20px; }
+        .header-logo { display: flex; align-items: center; gap: 10px; }
+        .header-logo img { width: 40px; height: 40px; border-radius: 10px; }
+        .header h1 { font-size: 20px; margin: 0; color: #2563EB; }
+        .header p { font-size: 12px; color: #94A3B8; margin: 0; }
+        .profile-pic { width: 40px; height: 40px; border-radius: 50%; background: #334155; display: flex; justify-content: center; align-items: center; cursor: pointer; }
+
+        .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; padding: 0 20px; }
+        .stat-card { background: #1E293B; padding: 15px; border-radius: 15px; border: 1px solid #334155; }
+        .stat-card p { font-size: 12px; color: #94A3B8; margin-bottom: 5px; }
+        .stat-card h2 { font-size: 22px; margin-bottom: 5px; }
+        .stat-card .green { color: #10B981; font-size: 11px; font-weight: bold; }
+        .icon-box { font-size: 24px; margin-bottom: 10px; }
+
+        .chart-container { padding: 20px; margin-top: 10px; }
+        .chart-card { background: #1E293B; padding: 20px; border-radius: 15px; border: 1px solid #334155; }
+        .chart-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .chart-header h3 { font-size: 16px; margin: 0; }
+
+        .section-container { padding: 0 20px; margin-top: 20px; }
+        .section-title { font-size: 16px; margin-bottom: 15px; color: #F59E0B; }
+
+        .bottom-nav { position: fixed; bottom: 0; left: 0; width: 100%; background: #1E293B; display: flex; justify-content: space-around; padding: 12px 0; border-top: 1px solid #334155; z-index: 100; }
+        .nav-item { display: flex; flex-direction: column; align-items: center; color: #94A3B8; font-size: 10px; gap: 4px; text-decoration: none; cursor: pointer; }
+        .nav-item.active { color: #2563EB; }
+        .nav-item span { font-size: 20px; }
+
+        #admin-login-screen { height: 100vh; display: flex; flex-direction: column; justify-content: center; align-items: center; background-color: #0B1120; padding: 20px; }
+        #admin-login-screen input { width: 100%; max-width: 300px; padding: 15px; border-radius: 10px; border: 1px solid #334155; background: #1E293B; color: white; text-align: center; margin-bottom: 15px; font-size: 16px; }
+        #admin-login-screen button { width: 100%; max-width: 300px; padding: 15px; background: #2563EB; color: white; border: none; border-radius: 10px; font-weight: bold; cursor: pointer; font-size: 16px; }
+        
+        .user-card { background: #1E293B; padding: 15px; border-radius: 10px; margin-bottom: 10px; border: 1px solid #334155; }
+    </style>
+</head>
+<body>
+
+    <!-- ================= ADMIN LOGIN SCREEN ================= -->
+    <div id="admin-login-screen">
+        <h1 style="color: #2563EB; margin-bottom: 20px;">Admin Login 🔐</h1>
+        <input type="email" id="admin-email" placeholder="Admin Gmail / Email" autocomplete="username" style="width:100%;max-width:300px;padding:15px;border-radius:10px;border:1px solid #334155;background:#1E293B;color:white;text-align:center;margin-bottom:15px;font-size:16px;">
+        <input type="password" id="admin-password" placeholder="Firebase Account Password" autocomplete="current-password">
+        <button id="admin-login-btn">Login</button>
+        <p id="admin-error" style="color: #EF4444; margin-top: 10px; display: none;">Wrong Password!</p>
+    </div>
+
+    <!-- ================= ADMIN PANEL ================= -->
+    <div id="admin-panel" style="display: none;">
+        <!-- Header -->
+        <div class="header">
+            <div class="header-logo">
+                <img src="logo.png" alt="Logo">
+                <div>
+                    <h1>DocuScan Pro</h1>
+                    <p>Admin Dashboard</p>
+                </div>
+            </div>
+            <div class="profile-pic" id="logout-btn">🚪</div>
+        </div>
+
+        <!-- DASHBOARD -->
+        <div id="dashboard-section">
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="icon-box">👥</div>
+                    <p>Total Users</p>
+                    <h2 id="real-total-users">0</h2>
+                </div>
+                <div class="stat-card" style="border-color: #F59E0B;">
+                    <div class="icon-box">👑</div>
+                    <p>Active PRO</p>
+                    <h2 id="real-active-pro">0</h2>
+                </div>
+                <div class="stat-card">
+                    <div class="icon-box">📄</div>
+                    <p>Total PDFs</p>
+                    <h2 id="real-total-pdfs">0</h2>
+                </div>
+                <div class="stat-card" style="border-color: #F59E0B;">
+                    <div class="icon-box">₹</div>
+                    <p>Total Revenue</p>
+                    <h2 id="real-total-revenue">₹0</h2>
+                </div>
+            </div>
+
+            <div class="chart-container">
+                <div class="chart-card">
+                    <div class="chart-header">
+                        <h3>📊 Revenue Analytics</h3>
+                    </div>
+                    <canvas id="revenueChart" height="150"></canvas>
+                </div>
+            </div>
+
+            <div class="section-container">
+                <h3 class="section-title">⏳ Pending UTR Verifications</h3>
+                <div id="pending-table-body">
+                    <p style="color: #94A3B8; font-size: 14px;">Data loading...</p>
+                </div>
+            </div>
+
+            <div class="section-container" style="margin-top: 20px;">
+                <h3 class="section-title">⚙️ Subscription Settings</h3>
+                <div style="background: #1E293B; border-radius: 15px; padding: 20px; border: 1px solid #334155;">
+                    <div style="margin-bottom: 15px;">
+                        <label style="color: #94A3B8; font-size: 12px;">Monthly Plan Price (₹)</label>
+                        <input type="number" id="admin-price-monthly" style="width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #334155; background: #0F172A; color: white; margin-top: 5px;">
+                    </div>
+                    <div style="margin-bottom: 15px;">
+                        <label style="color: #94A3B8; font-size: 12px;">Yearly Plan Price (₹)</label>
+
+                        <input type="number" id="admin-price-yearly" style="width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #334155; background: #0F172A; color: white; margin-top: 5px;">
+<div style="margin-bottom:15px;">
+    <label style="color:#94A3B8;font-size:12px;">
+        7 Days Subscription Price (₹)
+    </label>
+    <input
+        type="number"
+        id="admin-price-7days"
+        min="0"
+        placeholder="Enter 7 days price"
+        style="width:100%;padding:10px;border-radius:8px;
+        border:1px solid #334155;background:#0F172A;
+        color:white;margin-top:5px;">
+</div>
+
+<div style="margin:15px 0;padding:15px;background:#0F172A;border:1px solid #334155;border-radius:12px;">
+    <h4 style="color:#38BDF8;margin:0 0 12px;">💳 UPI Payment Account</h4>
+    <label style="color:#94A3B8;font-size:12px;">UPI ID / VPA</label>
+    <input type="text" id="admin-upi-id" autocomplete="off" placeholder="yourname@bank"
+      style="width:100%;padding:10px;margin:5px 0 12px;background:#1E293B;color:white;border:1px solid #334155;border-radius:8px;">
+    <label style="color:#94A3B8;font-size:12px;">Payee Name</label>
+    <input type="text" id="admin-upi-name" autocomplete="off" placeholder="DocuScan"
+      style="width:100%;padding:10px;margin:5px 0 0;background:#1E293B;color:white;border:1px solid #334155;border-radius:8px;">
+    <p style="color:#94A3B8;font-size:11px;margin-top:8px;">Save karne ke baad User Panel ke subscription aur top-up payments mein yahi UPI dikhegi.</p>
+</div>
+
+<div style="margin:15px 0;padding:15px;background:#0F172A;border:1px solid #334155;border-radius:12px;">
+    <h4 style="color:#F59E0B;margin:0 0 12px;">⚡ PRO Top-up Plans</h4>
+
+    <label style="color:#94A3B8;font-size:12px;">1 Day Top-up Price (₹)</label>
+    <input type="number" id="admin-topup-1" min="0" placeholder="Price"
+    style="width:100%;padding:10px;margin:5px 0 12px;background:#1E293B;color:white;border:1px solid #334155;border-radius:8px;">
+
+    <label style="color:#94A3B8;font-size:12px;">3 Days Top-up Price (₹)</label>
+    <input type="number" id="admin-topup-3" min="0" placeholder="Price"
+    style="width:100%;padding:10px;margin:5px 0 12px;background:#1E293B;color:white;border:1px solid #334155;border-radius:8px;">
+
+    <label style="color:#94A3B8;font-size:12px;">7 Days Top-up Price (₹)</label>
+    <input type="number" id="admin-topup-7" min="0" placeholder="Price"
+    style="width:100%;padding:10px;margin:5px 0 12px;background:#1E293B;color:white;border:1px solid #334155;border-radius:8px;">
+
+    <label style="color:#94A3B8;font-size:12px;">15 Days Top-up Price (₹)</label>
+    <input type="number" id="admin-topup-15" min="0" placeholder="Price"
+    style="width:100%;padding:10px;margin:5px 0 12px;background:#1E293B;color:white;border:1px solid #334155;border-radius:8px;">
+
+    <label style="color:#94A3B8;font-size:12px;">30 Days Top-up Price (₹)</label>
+    <input type="number" id="admin-topup-30" min="0" placeholder="Price"
+    style="width:100%;padding:10px;margin:5px 0 0;background:#1E293B;color:white;border:1px solid #334155;border-radius:8px;">
+</div>
+
+                    </div>
+                  <div style="margin-bottom: 15px;">
+    <label style="color: #94A3B8; font-size: 12px;">PRO Features (Comma separated)</label>
+    <textarea id="admin-features" style="width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #334155; background: #0F172A; color: white; margin-top: 5px; height: 80px;">Unlock Magic Color (HD Scan), Remove Watermark, Unlimited Pages (No 10-page limit), OCR Text Extractor, Priority Support</textarea>
+</div>
+
+<!-- ✅ NAYA: FREE TRIAL TOGGLE -->
+<div style="margin-bottom: 15px; background: #0F172A; padding: 15px; border-radius: 10px; border: 1px solid #334155;">
+    <div style="display: flex; justify-content: space-between; align-items: center;">
+        <div>
+            <p style="color: white; font-size: 14px; font-weight: bold; margin: 0 0 4px 0;">🎁 Free Trial for New Users</p>
+            <p style="color: #94A3B8; font-size: 11px; margin: 0;">ON = 1 day FREE PRO, OFF = No trial</p>
+        </div>
+        <label style="position: relative; display: inline-block; width: 50px; height: 26px; cursor: pointer;">
+            <input type="checkbox" id="trial-toggle" style="opacity: 0; width: 0; height: 0;">
+            <span id="trial-toggle-slider" style="position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: #334155; border-radius: 26px; transition: 0.3s;"></span>
+            <span id="trial-toggle-dot" style="position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; background: white; border-radius: 50%; transition: 0.3s;"></span>
+        </label>
+    </div>
+    <p id="trial-toggle-status" style="color: #94A3B8; font-size: 11px; margin: 8px 0 0 0;">Current: Loading...</p>
+</div>
+                    <button id="save-settings-btn" style="width: 100%; padding: 12px; background: #2563EB; color: white; border: none; border-radius: 8px; font-weight: bold; cursor: pointer;">💾 Save Settings</button>
+                    <p id="settings-save-msg" style="color: #10B981; font-size: 12px; text-align: center; margin-top: 10px; display: none;">Settings Saved Successfully!</p>
+
+                    <div style="margin-top: 20px; padding-top: 20px; border-top: 1px dashed #334155;">
+                        <h4 style="color: #F59E0B; font-size: 13px; margin: 0 0 10px 0;">🔑 Change Admin Password</h4>
+                        <input type="password" id="admin-old-pass" placeholder="Old Password" style="width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #334155; background: #0F172A; color: white; margin-bottom: 8px; box-sizing: border-box;">
+                        <input type="password" id="admin-new-pass" placeholder="New Password (min 8 chars)" style="width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #334155; background: #0F172A; color: white; margin-bottom: 8px; box-sizing: border-box;">
+                        <button id="change-pass-btn" style="width: 100%; padding: 10px; background: #EF4444; color: white; border: none; border-radius: 8px; font-weight: bold; cursor: pointer;">Change Password</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- USERS -->
+        <div id="users-section" style="display: none; padding: 0 20px;">
+            <h3 class="section-title">👥 All Users</h3>
+            <div id="all-users-list">
+                <p style="color: #94A3B8; text-align: center;">Loading users...</p>
+            </div>
+        </div>
+
+      <!-- CODES -->
+<div id="codes-section" style="display: none;">
+    <div class="section-container">
+        <h3 class="section-title">🎁 Generate Redeem Codes</h3>
+        <div style="background: #1E293B; border-radius: 15px; padding: 20px; border: 1px solid #334155;">
+            <div style="display: flex; flex-direction: column; gap: 10px; margin-bottom: 15px;">
+                <div style="display: flex; gap: 10px;">
+                    <select id="code-duration" style="flex: 1; background: #0F172A; color: white; border: 1px solid #334155; padding: 10px; border-radius: 8px;">
+                        <option value="custom">🎨 Custom Duration</option>
+                        <option value="1">1 Day</option>
+                        <option value="7">7 Days</option>
+                        <option value="30">30 Days (1 Month)</option>
+                        <option value="90">90 Days (3 Months)</option>
+                        <option value="180">180 Days (6 Months)</option>
+                        <option value="365">365 Days (1 Year)</option>
+                        <option value="3650">Lifetime (10 Years)</option>
+                    </select>
+                </div>
+                
+                <!-- Custom duration inputs -->
+                <div id="custom-duration-box" style="display: none; gap: 8px;">
+                    <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                        <input type="number" id="custom-days" placeholder="Days" min="0" value="0" style="flex: 1; min-width: 80px; padding: 10px; border-radius: 8px; border: 1px solid #334155; background: #0F172A; color: white;">
+                        <input type="number" id="custom-hours" placeholder="Hours" min="0" value="0" style="flex: 1; min-width: 80px; padding: 10px; border-radius: 8px; border: 1px solid #334155; background: #0F172A; color: white;">
+                        <input type="number" id="custom-minutes" placeholder="Mins" min="0" value="0" style="flex: 1; min-width: 80px; padding: 10px; border-radius: 8px; border: 1px solid #334155; background: #0F172A; color: white;">
+                    </div>
+                    <p style="color: #94A3B8; font-size: 11px; margin: 0;">Example: 2 din 5 ghante 30 min = Days:2, Hours:5, Mins:30</p>
+                </div>
+
+                <button id="generate-code-btn" style="padding: 12px 20px; background: #F59E0B; color: white; border: none; border-radius: 8px; font-weight: bold; cursor: pointer;">✨ Generate Code</button>
+            </div>
+            
+            <!-- ✅ YEH MISSING THA — Generated codes list! -->
+            <div id="generated-codes-list" style="max-height: 400px; overflow-y: auto; margin-top: 15px;"></div>
+        </div>
+    </div>
+</div>
+
+        <!-- SUPPORT LIST -->
+        <div id="support-section" style="display: none; padding: 0 20px;">
+            <h3 class="section-title">💬 Support Messages</h3>
+            <div id="support-users-list">
+                <p style="color: #94A3B8; text-align: center;">Loading messages...</p>
+            </div>
+        </div>
+
+        <!-- Bottom Nav -->
+     <div class="bottom-nav">
+    <a href="#" class="nav-item active" id="nav-dashboard" onclick="showTab('dashboard')"><span>🏠</span>Dashboard</a>
+    <a href="#" class="nav-item" id="nav-users" onclick="showTab('users')"><span>👥</span>Users</a>
+    <a href="#" class="nav-item" id="nav-tools" onclick="showTab('tools')"><span>⚙️</span>Tools</a>
+    <a href="#" class="nav-item" id="nav-support" onclick="showTab('support')"><span>💬</span>Support</a>
+    <a href="#" class="nav-item" id="nav-codes" onclick="showTab('codes')"><span>🎟️</span>Codes</a>
+</div>
+    </div>
+
+    <!-- ============================================================ -->
+    <!-- CHAT FULL-SCREEN PAGE                                        -->
+    <!-- ============================================================ -->
+    <div id="admin-chat-page" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100dvh; background: #0B1120; z-index: 1009; flex-direction: column;">
+        <div style="padding: 12px 16px; background: #1E293B; border-bottom: 1px solid #334155; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-shrink: 0;">
+            <div style="display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0;">
+                <button id="admin-chat-back-btn" style="background: none; border: none; color: #94A3B8; font-size: 22px; cursor: pointer; padding: 4px; flex-shrink: 0;">←</button>
+                <h3 style="color: white; margin: 0; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                    Chat with <span id="admin-chat-username" style="color: #2563EB;">User</span>
+                </h3>
+            </div>
+            <button id="delete-admin-chat" style="background: rgba(239, 68, 68, 0.15); border: 1px solid #EF4444; color: #EF4444; font-size: 13px; cursor: pointer; padding: 8px 12px; border-radius: 8px; flex-shrink: 0; font-weight: bold; white-space: nowrap;">🗑️ Delete</button>
+        </div>
+
+        <div style="padding: 10px; border-bottom: 1px solid #334155; text-align: center; background: rgba(239, 68, 68, 0.1); flex-shrink: 0;">
+            <button id="admin-reset-pin-btn" style="background: #EF4444; color: white; border: none; padding: 8px 15px; border-radius: 5px; font-size: 12px; cursor: pointer; font-weight: bold;">🔓 Reset User PIN (Unlock App)</button>
+        </div>
+
+        <div id="admin-chat-messages" style="flex: 1; padding: 15px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; background: #0B1120;"></div>
+
+        <div style="padding: 12px 16px; border-top: 1px solid #334155; background: #1E293B; display: flex; gap: 10px; flex-shrink: 0; align-items: center;">
+            <input type="text" id="admin-chat-input" placeholder="Reply to user..." style="flex: 1; padding: 10px 15px; border-radius: 20px; border: 1px solid #334155; background: #0F172A; color: white; outline: none; font-size: 14px;">
+            <button id="admin-send-chat-btn" style="background: #2563EB; color: white; border: none; padding: 10px 18px; border-radius: 20px; cursor: pointer; font-weight: bold; font-size: 14px;">Send</button>
+        </div>
+    </div>
+<!-- ============ TOOLS TAB WRAPPER ============ -->
+<div id="tools-section" style="display: none;">
+    
+    <!-- DYNAMIC TOOL SETTINGS -->
+    <section id="tools-config-section" style="padding: 20px; background: #0F172A; border-radius: 12px; margin: 20px; border: 1px solid #334155;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+            <h2 style="color: #F8FAFC; margin: 0; font-size: 16px;">⚙️ Tool Settings (Dynamic)</h2>
+            <button id="save-tools-btn" style="background: #10B981; color: white; border: none; padding: 10px 20px; border-radius: 8px; font-weight: bold; cursor: pointer;">
+                💾 Save All
+            </button>
+        </div>
+        <p style="color: #94A3B8; font-size: 12px; margin: 0 0 20px 0;">
+            Har tool ke liye FREE/PREMIUM choose karo. Free tools ki daily limit ON/OFF aur number set karo. Sabhi daily limits India time ke hisaab se raat 12:00 baje reset hoti hain. PRO users ko sab unlimited milta hai.
+        </p>
+        <div id="tools-config-container" style="display: flex; flex-direction: column; gap: 12px;"></div>
+        <div id="save-tools-status" style="margin-top: 15px; color: #10B981; font-size: 14px; text-align: center;"></div>
+    </section>
+
+    <!-- USER SEARCH -->
+    <section id="user-search-section" style="padding: 20px; background: #0F172A; border-radius: 12px; margin: 20px; border: 1px solid #334155;">
+        <h2 style="color: #F8FAFC; margin: 0 0 15px 0; font-size: 16px;">🔍 User Search & Usage</h2>
+        <div style="display: flex; gap: 10px; margin-bottom: 15px;">
+            <input type="text" id="user-search-input" placeholder="Search by email, name, or userId..."
+                   style="flex: 1; padding: 12px; border-radius: 8px; border: 1px solid #334155; background: #1E293B; color: white; font-size: 14px;">
+            <button id="user-search-btn" style="background: #2563EB; color: white; border: none; padding: 12px 20px; border-radius: 8px; font-weight: bold; cursor: pointer;">
+                Search
+            </button>
+        </div>
+        <div id="user-search-results" style="max-height: 500px; overflow-y: auto;"></div>
+    </section>
+
+</div>
+
+    <!-- ============================================================ -->
+    <!-- ALL LOGIC IN ONE MODULE SCRIPT                                -->
+    <!-- ============================================================ -->
+ <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+    import { getDatabase, ref, onValue, remove, update, set, get, runTransaction } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+    
+    import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+        const firebaseConfig = {
+            apiKey: "AIzaSyCLrWDGYAZL1m2gHaXKcc2Qxzx1vVByKw8",
+            authDomain: "duescan-df67e.firebaseapp.com",
+            databaseURL: "https://duescan-df67e-default-rtdb.firebaseio.com",
+            projectId: "duescan-df67e",
+            storageBucket: "duescan-df67e.firebasestorage.app",
+            messagingSenderId: "88419494413",
+            appId: "1:88419494413:web:6c9eac22e1d1109d3b0344"
+        };
+
+        const app = initializeApp(firebaseConfig);
+const db = getDatabase(app);
+
+const auth = getAuth(app);
+// Firebase Email/Password authentication; admin access is checked against admins/{auth.uid}.
+// No client-side password hash or anonymous-auth bypass is used.
+// ✅ CRITICAL: Expose to window for Tool Config + User Search
+window.db = db;
+window.auth = auth;
+window.ref = ref;
+window.get = get;
+window.set = set;
+window.update = update;
+window.remove = remove;
+window.onValue = onValue;
+// Admin privileged actions now use Firebase Realtime Database directly.
+// Access is still enforced by database.rules.json: admins/{auth.uid} === true.
+const directPlanDays = (plan) => {
+    const p = String(plan || '').trim().toLowerCase().replace(/[_-]+/g, ' ').replace(/\s+/g, ' ');
+    if (/yearly|annual|1 year/.test(p)) return 365;
+    if (/monthly|1 month/.test(p)) return 30;
+    const d = p.match(/(\d{1,4})\s*days?/);
+    if (d) return Number(d[1]);
+    const m = p.match(/(\d{1,3})\s*months?/);
+    if (m) return Number(m[1]) * 30;
+    return 0;
+};
+window.callAdminFunction = async function(payload = {}) {
+    const current = auth.currentUser;
+    if (!current) throw new Error('Admin login session missing. Please login again.');
+    const adminSnap = await get(ref(db, 'admins/' + current.uid));
+    if (!adminSnap.exists() || adminSnap.val() !== true) throw new Error('Admin permission nahi mili.');
+    const action = String(payload.action || '');
+    const uid = String(payload.userId || payload.uid || '');
+    if (!/^[A-Za-z0-9_-]{1,128}$/.test(uid)) throw new Error('Invalid user ID.');
+    const userRef = ref(db, 'users/' + uid);
+    const now = Date.now();
+
+    if (action === 'approvePayment') {
+        const utr = String(payload.utr || '').trim();
+        if (!/^[A-Za-z0-9]{10,30}$/.test(utr)) throw new Error('Invalid UTR.');
+        const paymentRef = ref(db, 'payments/' + uid);
+        const lock = await runTransaction(paymentRef, p => {
+            const status = String(p?.status ?? 'pending').trim().toLowerCase();
+            const storedUtr = String(p?.utr ?? p?.UTR ?? '').trim();
+            const storedUid = String(p?.userId || uid);
+            const staleProcessing = status === 'processing' && now - Number(p?.processingAt || 0) > 120000;
+            if (!p || storedUid !== uid || storedUtr !== utr || !(status === 'pending' || staleProcessing)) return;
+            return { ...p, userId: uid, utr, status: 'processing', processingBy: current.uid, processingAt: now };
+        }, { applyLocally: false });
+        if (!lock.committed) throw new Error('Pending payment nahi mila, UTR match nahi hua, ya request abhi process ho rahi hai.');
+        const payment = lock.snapshot.val();
+        const days = directPlanDays(payment.plan);
+        const amount = Number(payment.amount);
+        if (!Number.isInteger(days) || days < 1 || days > 3650 || !Number.isFinite(amount) || amount <= 0) {
+            await update(paymentRef, { status: 'pending', processingBy: null, processingAt: null });
+            throw new Error('Payment ka plan ya amount valid nahi hai.');
+        }
+        const txKey = utr.replace(/[.#$\[\]/]/g, '_');
+        const txRef = ref(db, 'transactions/' + txKey);
+        const claim = await runTransaction(txRef, old => {
+            if (old && (String(old.utr || '') !== utr || String(old.userId || '') !== uid || old.status === 'approved')) return;
+            return old || { userId: uid, utr, amount, plan: payment.plan, status: 'processing', date: now, approvedBy: current.uid };
+        }, { applyLocally: false });
+        if (!claim.committed) {
+            await update(paymentRef, { status: 'pending', processingBy: null, processingAt: null });
+            throw new Error('Ye UTR pehle kisi approval mein use ho chuka hai.');
+        }
+        try {
+            const userTx = await runTransaction(userRef, profile => {
+                if (!profile || profile.isBlocked === true) return;
+                if (profile.lastPaymentUTR === utr) return profile;
+                const expiry = Math.max(now, Number(profile.expiry || 0)) + days * 86400000;
+                return { ...profile, isPro: true, expiry, planType: String(payment.plan || (days + ' Days PRO')), lastPaymentUTR: utr, lastPaymentAt: now };
+            }, { applyLocally: false });
+            const profile = userTx.snapshot.val();
+            if (!userTx.committed || !profile || profile.isBlocked === true) throw new Error('User profile missing ya blocked hai.');
+            await update(txRef, { status: 'approved', expiry: Number(profile.expiry || 0), approvedAt: Date.now(), approvedBy: current.uid });
+            await set(ref(db, 'users/' + uid + '/history/' + Date.now()), { plan: String(payment.plan || (days + ' Days PRO')), amount, utr, date: Date.now(), status: 'approved' });
+            await remove(paymentRef);
+            return { ok: true, days, expiry: Number(profile.expiry || 0), isPro: true };
+        } catch (e) {
+            // Leave an auditable transaction record; restore payment for a safe retry.
+            await update(paymentRef, { status: 'pending', processingBy: null, processingAt: null });
+            throw e;
+        }
+    }
+    if (action === 'rejectPayment') {
+        const paymentRef = ref(db, 'payments/' + uid);
+        const snap = await get(paymentRef);
+        if (!snap.exists()) throw new Error('Payment request not found.');
+        if (String(snap.val()?.status || 'pending').toLowerCase() === 'processing') throw new Error('Payment abhi process ho rahi hai.');
+        await remove(paymentRef);
+        return { ok: true };
+    }
+    if (action === 'grantPro') {
+        const days = Number(payload.days || 30);
+        if (!Number.isInteger(days) || days < 1 || days > 3650) throw new Error('Invalid PRO duration.');
+        const result = await runTransaction(userRef, p => {
+            if (!p || p.isBlocked === true) return;
+            return { ...p, isPro: true, expiry: Math.max(now, Number(p.expiry || 0)) + days * 86400000, planType: days + ' Days PRO (Admin)' };
+        }, { applyLocally: false });
+        if (!result.committed) throw new Error('User profile missing ya blocked hai.');
+        return { ok: true, expiry: result.snapshot.val().expiry };
+    }
+    if (action === 'revokePro') { await update(userRef, { isPro: false, expiry: 0, planType: 'FREE' }); return { ok: true }; }
+    if (action === 'toggleBlock') { await update(userRef, { isBlocked: payload.blocked === true }); return { ok: true, isBlocked: payload.blocked === true }; }
+    if (action === 'resetUsage') { await update(userRef, { usage: null, dailyUsage: null }); return { ok: true }; }
+    throw new Error('Unknown admin action: ' + action);
+};
+        // ================= SINGLE showTab =================
+        window.showTab = function(tab) {
+    // Hide all sections
+    ['dashboard', 'users', 'codes', 'support', 'tools'].forEach(t => {
+        const el = document.getElementById(t + '-section');
+        if (el) el.style.display = 'none';
+        const nav = document.getElementById('nav-' + t);
+        if (nav) nav.classList.remove('active');
+    });
+
+    // Show active
+    const target = document.getElementById(tab + '-section');
+    if (target) target.style.display = 'block';
+    const navEl = document.getElementById('nav-' + tab);
+    if (navEl) navEl.classList.add('active');
+
+    // Auto-load when tools tab opens
+    if (tab === 'tools') {
+        if (typeof renderToolsConfig === 'function') renderToolsConfig();
+    }
+};
+
+        // ================= FIREBASE ADMIN LOGIN =================
+        function showAdminPanel() {
+            document.getElementById("admin-login-screen").style.display = "none";
+            document.getElementById("admin-panel").style.display = "block";
+            loadSettings();
+            if (typeof renderToolsConfig === 'function') renderToolsConfig();
+        }
+
+        async function verifyAdmin(user) {
+            if (!user) return false;
+            const adminSnap = await get(ref(db, 'admins/' + user.uid));
+            return adminSnap.exists() && adminSnap.val() === true;
+        }
+
+        document.getElementById("admin-login-btn").addEventListener("click", async function() {
+            const email = document.getElementById("admin-email").value.trim();
+            const pass = document.getElementById("admin-password").value;
+            if (!email || !pass) return alert("Admin email aur password daalein.");
+            const btn = this;
+            btn.innerText = "Checking...";
+            btn.disabled = true;
+            document.getElementById("admin-error").style.display = "none";
+            try {
+                const credential = await signInWithEmailAndPassword(auth, email, pass);
+                const allowed = await verifyAdmin(credential.user);
+                if (!allowed) {
+                    await signOut(auth);
+                    throw new Error("Is Firebase account ko admin permission nahi di gayi hai.");
+                }
+                showAdminPanel();
+            } catch(e) {
+                document.getElementById("admin-error").textContent = e.message || "Login failed.";
+                document.getElementById("admin-error").style.display = "block";
+            } finally {
+                btn.innerText = "Login";
+                btn.disabled = false;
+            }
+        });
+
+        // Restore only a valid Firebase-authenticated admin session.
+        onAuthStateChanged(auth, async user => {
+            if (!user) {
+                document.getElementById("admin-panel").style.display = "none";
+                document.getElementById("admin-login-screen").style.display = "flex";
+                return;
+            }
+            try {
+                if (await verifyAdmin(user)) showAdminPanel();
+                else {
+                    await signOut(auth);
+                    document.getElementById("admin-error").textContent = "Admin permission nahi mili.";
+                    document.getElementById("admin-error").style.display = "block";
+                }
+            } catch(e) {
+                console.error("Admin verification failed:", e);
+                document.getElementById("admin-error").textContent = "Admin verify nahi hua. Firebase Rules check karein.";
+                document.getElementById("admin-error").style.display = "block";
+            }
+        });
+
+        document.getElementById("logout-btn").addEventListener("click", async function() {
+            try { await signOut(auth); }
+            catch(e) { alert("Logout error: " + e.message); }
+        });
+
+        // ================= SETTINGS =================
+        
+function loadSettings() {
+    get(ref(db, 'settings/pricing')).then((snapshot) => {
+        const data = snapshot.exists() ? snapshot.val() : {};
+
+        document.getElementById("admin-price-monthly").value =
+            data.monthlyPrice ?? 49;
+
+        document.getElementById("admin-price-yearly").value =
+            data.yearlyPrice ?? 399;
+document.getElementById("admin-price-7days").value =
+    data.sevenDayPrice ?? 29;
+
+        document.getElementById("admin-features").value =
+            data.features || "";
+
+        document.getElementById("admin-topup-1").value =
+            data.topup1Price ?? "";
+
+        document.getElementById("admin-topup-3").value =
+            data.topup3Price ?? "";
+
+        document.getElementById("admin-topup-7").value =
+            data.topup7Price ?? "";
+
+        document.getElementById("admin-topup-15").value =
+            data.topup15Price ?? "";
+
+        document.getElementById("admin-topup-30").value =
+            data.topup30Price ?? "";
+
+        document.getElementById("admin-upi-id").value = data.upiId || "";
+        document.getElementById("admin-upi-name").value = data.upiName || "DocuScan";
+    }).catch(e => alert("Pricing load error: " + e.message));
+
+    get(ref(db, 'settings/trialEnabled')).then((snap) => {
+        let enabled = snap.exists() ? snap.val() : true;
+        updateTrialToggleUI(enabled);
+    }).catch(e => console.log("Trial load error:", e));
+}
+
+
+// ✅ NEW: Update toggle UI
+function updateTrialToggleUI(enabled) {
+    const checkbox = document.getElementById("trial-toggle");
+    const slider = document.getElementById("trial-toggle-slider");
+    const dot = document.getElementById("trial-toggle-dot");
+    const status = document.getElementById("trial-toggle-status");
+    
+    checkbox.checked = enabled;
+    if (enabled) {
+        slider.style.background = "#10B981";
+        dot.style.transform = "translateX(24px)";
+        status.innerText = "Current: ✅ ON (Trial active)";
+        status.style.color = "#10B981";
+    } else {
+        slider.style.background = "#334155";
+        dot.style.transform = "translateX(0)";
+        status.innerText = "Current: ❌ OFF (No trial)";
+        status.style.color = "#EF4444";
+    }
+}
+
+// ✅ NEW: Toggle change handler
+document.getElementById("trial-toggle").addEventListener("change", async function(e) {
+    const enabled = e.target.checked;
+    try {
+        await set(ref(db, 'settings/trialEnabled'), enabled);
+        updateTrialToggleUI(enabled);
+    } catch(err) {
+        alert("Error updating trial: " + err.message);
+        e.target.checked = !enabled; // revert
+    }
+});
+
+        
+document.getElementById("save-settings-btn").addEventListener("click", async function() {
+    const readPrice = id => {
+        const value = document.getElementById(id).value.trim();
+        if (value === "") return null;
+
+        const number = Number(value);
+        if (!Number.isFinite(number) || number < 0) {
+            throw new Error("Invalid price in " + id);
+        }
+        return number;
+    };
+
+    try {
+        const monthlyPrice = readPrice("admin-price-monthly");
+const yearlyPrice = readPrice("admin-price-yearly");
+const sevenDayPrice = readPrice("admin-price-7days");
+
+if (monthlyPrice === null || yearlyPrice === null ||
+    sevenDayPrice === null) {
+    return alert("Monthly, Yearly aur 7 Days prices bharein.");
+}
+        if (monthlyPrice === null || yearlyPrice === null) {
+            return alert("Monthly aur Yearly price zaroor bharein.");
+        }
+
+        const pricing = {
+            monthlyPrice,
+            yearlyPrice,
+sevenDayPrice: sevenDayPrice,
+            features: document.getElementById("admin-features").value,
+            topup1Price: readPrice("admin-topup-1"),
+            topup3Price: readPrice("admin-topup-3"),
+            topup7Price: readPrice("admin-topup-7"),
+            topup15Price: readPrice("admin-topup-15"),
+            topup30Price: readPrice("admin-topup-30"),
+            upiId: document.getElementById("admin-upi-id").value.trim(),
+            upiName: document.getElementById("admin-upi-name").value.trim() || "DocuScan"
+        };
+
+        if (pricing.upiId && !/^[A-Za-z0-9._-]{2,}@[A-Za-z0-9.-]{2,}$/.test(pricing.upiId)) {
+            return alert("Valid UPI ID daalein, jaise name@bank.");
+        }
+        if (!pricing.upiId) {
+            return alert("UPI ID zaroor bharein, warna User Panel payment open nahi karega.");
+        }
+
+        await set(ref(db, "settings/pricing"), pricing);
+
+        document.getElementById("settings-save-msg").style.display = "block";
+        alert("✅ Subscription aur Top-up prices save ho gaye!");
+
+        setTimeout(() => {
+            document.getElementById("settings-save-msg").style.display = "none";
+        }, 3000);
+
+    } catch (err) {
+        alert("Settings save error: " + err.message);
+    }
+});
+
+        // ================= CHANGE FIREBASE ADMIN PASSWORD =================
+        document.getElementById("change-pass-btn").addEventListener("click", async function() {
+            const oldPass = document.getElementById("admin-old-pass").value;
+            const newPass = document.getElementById("admin-new-pass").value;
+            const user = auth.currentUser;
+            if (!user || !user.email) return alert("Pehle Firebase admin account se login karein.");
+            if (!oldPass || !newPass) return alert("Dono passwords daalein.");
+            if (newPass.length < 8) return alert("Naya password kam se kam 8 characters ka ho.");
+            try {
+                const credential = EmailAuthProvider.credential(user.email, oldPass);
+                await reauthenticateWithCredential(user, credential);
+                await updatePassword(user, newPass);
+                alert("✅ Firebase admin password update ho gaya.");
+                document.getElementById("admin-old-pass").value = "";
+                document.getElementById("admin-new-pass").value = "";
+            } catch(e) {
+                alert("Password update nahi hua: " + (e.message || e));
+            }
+        });
+
+        // ================= STATS =================
+        onValue(ref(db, 'users'), (snapshot) => {
+            const users = snapshot.val() || {};
+            let totalUsers = 0, activePro = 0, totalPdfs = 0;
+            for (let userId in users) {
+                totalUsers++;
+                totalPdfs += (users[userId].pdfCount || 0);
+                if (users[userId].isPro === true && users[userId].expiry > Date.now()) activePro++;
+            }
+            document.getElementById("real-total-users").innerText = totalUsers;
+            document.getElementById("real-active-pro").innerText = activePro;
+            document.getElementById("real-total-pdfs").innerText = totalPdfs;
+        });
+
+        onValue(ref(db, 'transactions'), (snapshot) => {
+            const txs = snapshot.val() || {};
+            let totalRevenue = 0;
+            for (let txId in txs) {
+                if (txs[txId].status === "approved") {
+                    totalRevenue += parseInt(txs[txId].amount || 0);
+                }
+            }
+            document.getElementById("real-total-revenue").innerText = "₹" + totalRevenue;
+        });
+
+        // ================= PENDING PAYMENTS =================
+        onValue(ref(db, 'payments'), (snapshot) => {
+            const data = snapshot.val();
+            const tbody = document.getElementById('pending-table-body');
+            tbody.innerHTML = ""; 
+
+            if (data) {
+                for (let userId in data) {
+                    let p = data[userId];
+                    tbody.innerHTML += `
+                        <div style="background: #1E293B; padding: 15px; border-radius: 10px; margin-bottom: 10px; border-left: 4px solid #F59E0B;">
+                            <div style="display: flex; justify-content: space-between; margin-bottom: 5px;">
+                                <strong style="color: white;">${p.name || 'User'}</strong>
+                                <span style="color: #10B981; font-weight: bold;">₹${p.amount}</span>
+                            </div>
+                            <p style="color: #94A3B8; font-size: 12px; margin-bottom: 10px;">UTR: ${p.utr} | Plan: ${p.plan}</p>
+                            <div style="display: flex; gap: 10px;">
+                                <button onclick="approvePayment('${userId}', '${p.utr}', '${p.amount}', '${p.plan}')" style="flex: 1; background: #10B981; color: white; border: none; padding: 10px; border-radius: 8px; font-weight: bold; cursor: pointer;">Approve ✅</button>
+                                <button onclick="rejectPayment('${userId}')" style="flex: 1; background: #EF4444; color: white; border: none; padding: 10px; border-radius: 8px; font-weight: bold; cursor: pointer;">Reject ❌</button>
+                            </div>
+                        </div>
+                    `;
+                }
+            } else {
+                tbody.innerHTML = "<p style='color: #94A3B8; font-size: 14px; text-align:center;'>Koi pending payment nahi hai.</p>";
+            }
+        });
+
+        
+window.approvePayment = async function(userId, utr, amount, plan) {
+    if (!confirm("Kya aapne bank/UPI app mein UTR " + utr + " ka payment verify kar liya hai?")) return;
+    try {
+        const result = await window.callAdminFunction({ action: "approvePayment", userId, utr });
+        alert("✅ PRO activate ho gaya! " + result.days + " days add hue.");
+    } catch (error) {
+        console.error("Payment approval error:", error);
+        alert("Approval Error: " + error.message);
+    }
+};
+window.rejectPayment = async function(userId) {
+    if (!confirm("Kya aap sach mein is payment request ko reject karna chahte hain?")) return;
+    try {
+        await window.callAdminFunction({ action: "rejectPayment", userId });
+        alert("❌ Payment request reject kar di gayi.");
+    } catch (error) { alert("Reject Error: " + error.message); }
+};
+
+        // ================= USERS =================
+        onValue(ref(db, 'users'), (snapshot) => {
+            const users = snapshot.val() || {};
+            const list = document.getElementById('all-users-list');
+            list.innerHTML = "";
+            let usersArray = Object.entries(users).reverse();
+
+            if (usersArray.length === 0) {
+                list.innerHTML = "<p style='color: #94A3B8; text-align: center;'>No users found.</p>";
+                return;
+            }
+
+            usersArray.forEach(([userId, data]) => {
+                let isPro = data.isPro === true && data.expiry > Date.now();
+                let isBlocked = data.isBlocked === true;
+                let statusBadge = "";
+                if (isBlocked) {
+                    statusBadge = `<span style="background: rgba(239, 68, 68, 0.2); color: #EF4444; padding: 4px 8px; border-radius: 5px; font-size: 10px; font-weight: bold;">BLOCKED</span>`;
+                } else if (isPro) {
+                    statusBadge = `<span style="background: rgba(16, 185, 129, 0.2); color: #10B981; padding: 4px 8px; border-radius: 5px; font-size: 10px; font-weight: bold;">PRO 👑</span>`;
+                } else {
+                    statusBadge = `<span style="background: rgba(148, 163, 184, 0.2); color: #94A3B8; padding: 4px 8px; border-radius: 5px; font-size: 10px; font-weight: bold;">FREE</span>`;
+                }
+
+                list.innerHTML += `
+                    <div class="user-card">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                            <div>
+                                <h4 style="margin: 0; font-size: 14px; color: white;">${data.name || "User"}</h4>
+                                <p style="margin: 2px 0; font-size: 11px; color: #94A3B8;">${data.email || userId}</p>
+                            </div>
+                            ${statusBadge}
+                        </div>
+                        <div style="display: flex; gap: 10px;">
+                            ${isBlocked 
+                                ? `<button onclick="unblockUser('${userId}')" style="flex: 1; background: #10B981; color: white; border: none; padding: 8px; border-radius: 6px; font-size: 12px; cursor: pointer;">Unblock</button>`
+                                : `<button onclick="blockUser('${userId}')" style="flex: 1; background: #EF4444; color: white; border: none; padding: 8px; border-radius: 6px; font-size: 12px; cursor: pointer;">Block User</button>`
+                            }
+                            ${isPro 
+                                ? `<button onclick="cancelPro('${userId}')" style="flex: 1; background: #F59E0B; color: white; border: none; padding: 8px; border-radius: 6px; font-size: 12px; cursor: pointer;">Cancel PRO</button>`
+                                : ``
+                            }
+                        </div>
+                    </div>
+                `;
+            });
+        });
+
+        window.blockUser = function(userId) {
+            if(confirm("Kya aap is user ko block karna chahte hain? Uska app band ho jayega.")) {
+                update(ref(db, 'users/' + userId), { isBlocked: true });
+            }
+        };
+        window.unblockUser = function(userId) { update(ref(db, 'users/' + userId), { isBlocked: false }); };
+        window.cancelPro = function(userId) {
+            if(confirm("Kya aap is user ka PRO cancel karna chahte hain?")) {
+                update(ref(db, 'users/' + userId), { isPro: false, expiry: 0 });
+            }
+        };
+
+        // ================= REDEEM CODES =================
+        onValue(ref(db, 'redeemCodes'), (snapshot) => {
+            const data = snapshot.val();
+            const list = document.getElementById('generated-codes-list');
+            list.innerHTML = "";
+
+            if (data) {
+                let codesArray = Object.keys(data).reverse();
+                codesArray.forEach(code => {
+                    let c = data[code];
+                    let statusColor = c.isUsed ? "#EF4444" : "#10B981";
+                    let statusText = c.isUsed ? "USED" : "UNUSED";
+                    // Support both old (days) and new (minutes) format
+let durationText = c.displayText || (c.days ? c.days + " Days" : (c.minutes ? c.minutes + " min" : "Unknown"));
+
+list.innerHTML += `
+    <div style="background: #0F172A; padding: 10px; border-radius: 8px; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; border: 1px solid #334155;">
+        <div>
+            <strong style="color: #F59E0B; font-size: 14px;">${code}</strong>
+            <p style="color: ${statusColor}; font-size: 10px; margin: 0;">${statusText} | ${durationText}</p>
+        </div>
+        <button onclick="deleteCode('${code}')" style="background: rgba(239, 68, 68, 0.2); color: #EF4444; border: none; padding: 6px 10px; border-radius: 6px; cursor: pointer; font-size: 12px;">🗑️</button>
+    </div>
+
+                    `;
+                });
+            } else {
+                list.innerHTML = "<p style='color: #94A3B8; font-size: 12px; text-align: center;'>No codes generated yet.</p>";
+            }
+        });
+
+        // ✅ Show/hide custom inputs based on dropdown
+document.getElementById("code-duration").addEventListener("change", function() {
+    const box = document.getElementById("custom-duration-box");
+    box.style.display = (this.value === "custom") ? "flex" : "none";
+});
+
+document.getElementById("generate-code-btn").addEventListener("click", async function() {
+    const selected = document.getElementById("code-duration").value;
+    
+    let totalMinutes = 0;
+    let displayText = "";
+    
+    if (selected === "custom") {
+        const days = parseInt(document.getElementById("custom-days").value || "0");
+        const hours = parseInt(document.getElementById("custom-hours").value || "0");
+        const minutes = parseInt(document.getElementById("custom-minutes").value || "0");
+        
+        totalMinutes = (days * 24 * 60) + (hours * 60) + minutes;
+        
+        if (totalMinutes <= 0) {
+            return alert("❌ Kam se kam 1 minute ka duration daalo!");
+        }
+        
+        // Display text banao
+        let parts = [];
+        if (days > 0) parts.push(days + " day" + (days > 1 ? "s" : ""));
+        if (hours > 0) parts.push(hours + " hour" + (hours > 1 ? "s" : ""));
+        if (minutes > 0) parts.push(minutes + " min");
+        displayText = parts.join(" ");
+    } else {
+        const days = parseInt(selected);
+        totalMinutes = days * 24 * 60;
+        displayText = days + " days";
+    }
+    
+    // Unique code generate karo
+    const randomStr = Math.random().toString(36).substring(2, 8).toUpperCase();
+    const newCode = "PRO-" + totalMinutes + "-" + randomStr;
+    
+    try {
+        await set(ref(db, 'redeemCodes/' + newCode), {
+            minutes: totalMinutes,          // ✅ Total minutes (universal)
+            displayText: displayText,       // ✅ "5 days 3 hours" text
+            isUsed: false,
+            createdAt: Date.now()
+        });
+        alert("✅ Code Generated: " + newCode + "\nDuration: " + displayText);
+    } catch(err) {
+        alert("Error: " + err.message);
+    }
+});
+
+        window.deleteCode = function(code) {
+            if(confirm("Kya aap sach mein code " + code + " ko delete karna chahte hain?")) {
+                remove(ref(db, 'redeemCodes/' + code)).then(() => {
+                    alert("✅ Code deleted successfully!");
+                });
+            }
+        };
+
+        // ================= SUPPORT CHAT =================
+        let currentChatUserId = null;
+        let chatUnsubscribe = null;
+
+        onValue(ref(db, 'messages'), (snapshot) => {
+            const data = snapshot.val();
+            const list = document.getElementById('support-users-list');
+            list.innerHTML = "";
+
+            if (data) {
+                let chatUsers = Object.entries(data).reverse(); 
+                chatUsers.forEach(([userId, chatData]) => {
+                    if (!chatData.chats) return;
+                    let userName = chatData.userName || userId;
+                    let lastMsg = chatData.lastMessage || "No messages";
+                    let isUnread = chatData.unreadByAdmin ? `<span style="background: #EF4444; color: white; font-size: 10px; padding: 2px 6px; border-radius: 10px; margin-left: 5px;">NEW</span>` : "";
+
+                    list.innerHTML += `
+                        <div style="background: #1E293B; padding: 15px; border-radius: 10px; margin-bottom: 10px; border: 1px solid #334155; cursor: pointer;" onclick="openAdminChat('${userId}', '${userName}')">
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px;">
+                                <strong style="color: white;">${userName} ${isUnread}</strong>
+                            </div>
+                            <p style="color: #94A3B8; font-size: 12px; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${lastMsg}</p>
+                        </div>
+                    `;
+                });
+
+                if (list.innerHTML === "") {
+                    list.innerHTML = "<p style='color: #94A3B8; text-align: center;'>Koi message nahi hai.</p>";
+                }
+            } else {
+                list.innerHTML = "<p style='color: #94A3B8; text-align: center;'>Koi message nahi hai.</p>";
+            }
+        });
+
+        // Open chat → full-screen page
+        window.openAdminChat = function(userId, userName) {
+            currentChatUserId = userId;
+            document.getElementById("admin-chat-username").innerText = userName;
+            document.getElementById("admin-chat-page").style.display = "flex";
+            
+            update(ref(db, 'messages/' + userId), { unreadByAdmin: false });
+
+            if (chatUnsubscribe) chatUnsubscribe();
+
+            chatUnsubscribe = onValue(ref(db, 'messages/' + userId + '/chats'), (snapshot) => {
+                let data = snapshot.val();
+                let container = document.getElementById("admin-chat-messages");
+                container.innerHTML = "";
+                
+                if (data) {
+                    let msgs = Object.entries(data).sort((a, b) => a[1].timestamp - b[1].timestamp);
+                    msgs.forEach(([msgId, msg]) => {
+                        let isUser = msg.sender === "user";
+                        container.innerHTML += `
+                            <div style="max-width: 80%; padding: 10px 15px; border-radius: 15px; font-size: 14px; 
+                                ${isUser ? 'background: #334155; color: white; align-self: flex-start; border-bottom-left-radius: 5px;' : 'background: #2563EB; color: white; align-self: flex-end; border-bottom-right-radius: 5px;'}">
+                                ${msg.text}
+                            </div>
+                        `;
+                    });
+                    container.scrollTop = container.scrollHeight;
+                } else {
+                    container.innerHTML = "<p style='color: #94A3B8; text-align: center; font-size: 12px;'>Chat khaali hai.</p>";
+                }
+            });
+        };
+
+        // Back button
+        document.getElementById("admin-chat-back-btn").addEventListener("click", function() {
+            document.getElementById("admin-chat-page").style.display = "none";
+            if (chatUnsubscribe) { chatUnsubscribe(); chatUnsubscribe = null; }
+            currentChatUserId = null;
+        });
+
+        // 🗑️ DELETE full chat
+        document.getElementById("delete-admin-chat").addEventListener("click", async function() {
+            if (!currentChatUserId) return;
+            if (!confirm("Kya aap sach mein is user ki poori chat delete karna chahte hain? Ye wapas nahi aayegi.")) return;
+
+            try {
+                await remove(ref(db, 'messages/' + currentChatUserId));
+                if (chatUnsubscribe) { chatUnsubscribe(); chatUnsubscribe = null; }
+                document.getElementById("admin-chat-page").style.display = "none";
+                currentChatUserId = null;
+                alert("✅ Chat delete ho gayi!");
+            } catch (err) {
+                alert("Delete fail: " + err.message);
+            }
+        });
+
+        // Send reply
+        document.getElementById("admin-send-chat-btn").addEventListener("click", async function() {
+            let msg = document.getElementById("admin-chat-input").value.trim();
+            if (!msg || !currentChatUserId) return;
+
+            let newMsgRef = ref(db, 'messages/' + currentChatUserId + '/chats/' + Date.now());
+            await set(newMsgRef, {
+                sender: "admin", text: msg, timestamp: Date.now()
+            });
+
+            await update(ref(db, 'messages/' + currentChatUserId), {
+                lastMessage: "Admin: " + msg,
+                lastTimestamp: Date.now(),
+                unreadByAdmin: false
+            });
+
+            document.getElementById("admin-chat-input").value = "";
+        });
+
+        // PIN Reset
+        document.getElementById("admin-reset-pin-btn").addEventListener("click", async function() {
+            if (!currentChatUserId) return;
+            if (!confirm("Kya aap sach mein is user ka PIN reset karna chahte hain? User ka app lock hat jayega.")) return;
+
+            await update(ref(db, 'users/' + currentChatUserId), { resetPin: true });
+            
+            let newMsgRef = ref(db, 'messages/' + currentChatUserId + '/chats/' + Date.now());
+            await set(newMsgRef, {
+                sender: "admin",
+                text: "🔓 Aapka PIN reset kar diya gaya hai. App khulte hi naya PIN set karein.",
+                timestamp: Date.now()
+            });
+
+            alert("✅ User ka PIN reset kar diya gaya hai.");
+        });
+    </script>
+
+    <!-- Chart -->
+    <script>
+        const ctx = document.getElementById('revenueChart').getContext('2d');
+        let gradient = ctx.createLinearGradient(0, 0, 0, 150);
+        gradient.addColorStop(0, 'rgba(37, 99, 235, 0.5)');
+        gradient.addColorStop(1, 'rgba(37, 99, 235, 0)');
+
+        new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul'],
+                datasets: [{
+                    label: 'Revenue',
+                    data: [5000, 15000, 10000, 25000, 20000, 35000, 40000],
+                    borderColor: '#2563EB',
+                    backgroundColor: gradient,
+                    borderWidth: 2, fill: true, tension: 0.4, pointRadius: 0
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: { legend: { display: false } },
+                scales: {
+                    x: { grid: { display: false }, ticks: { color: '#94A3B8', font: {size: 10} } },
+                    y: { display: false }
+                }
+            }
+        });
+// ========== TOOL SETTINGS ==========
+
+// ========== TOOL SETTINGS ==========
+const ALL_TOOLS = [
+    { key: "scan", label: "Scan Document", icon: "📷", hasFileLimit: true, fileLimitLabel: "Max pages/PDF" },
+    { key: "ocr", label: "OCR Extract", icon: "🔍", hasFileLimit: false },
+    { key: "ocr_pdf", label: "OCR PDF (Searchable)", icon: "📄", hasFileLimit: true, fileLimitLabel: "Max pages/PDF" },
+    { key: "fast_ocr_pdf", label: "Fast OCR PDF (Cloud)", icon: "⚡", hasFileLimit: true, fileLimitLabel: "Max pages/PDF" },
+
+    { key: "pdf_to_word", label: "PDF to Word", icon: "📝", hasFileLimit: true, fileLimitLabel: "Max pages" },
+    { key: "word_to_pdf", label: "Word to PDF", icon: "📃", hasFileLimit: false },
+
+    { key: "merge", label: "Merge PDF", icon: "📑", hasFileLimit: true, fileLimitLabel: "Max files" },
+    { key: "split", label: "Split PDF", icon: "✂️", hasFileLimit: true, fileLimitLabel: "Max pages" },
+    { key: "compress", label: "Compress PDF", icon: "⬇️", hasFileLimit: true, fileLimitLabel: "Max files" },
+    { key: "edit", label: "Edit PDF", icon: "✏️", hasFileLimit: false },
+    { key: "organize", label: "Organize PDF", icon: "🗂️", hasFileLimit: true, fileLimitLabel: "Max pages" },
+    { key: "pdf2jpg", label: "PDF to JPG", icon: "🖼️", hasFileLimit: true, fileLimitLabel: "Max pages" },
+    { key: "img2pdf", label: "Image to PDF", icon: "🖼️", hasFileLimit: true, fileLimitLabel: "Max photos/PDF" },
+    { key: "signature", label: "Signature", icon: "✍️", hasFileLimit: false },
+    { key: "lock", label: "App Lock", icon: "🔐", hasFileLimit: false },
+    { key: "rename", label: "Rename PDF", icon: "✏️", hasFileLimit: false },
+    { key: "magic_color", label: "Magic Color", icon: "🎨", hasFileLimit: false },
+    { key: "auto_crop", label: "Auto Crop & Straighten", icon: "📐", hasFileLimit: true, fileLimitLabel: "Max photos" }
+];
+
+const TOOL_DEFAULTS = {
+    scan: { isPremium: false, limit: 10, limitEnabled: true, pageLimit: 10 },
+    ocr: { isPremium: true },
+    ocr_pdf: { isPremium: false, limit: 1, limitEnabled: true, pageLimit: 5 },
+    fast_ocr_pdf: { isPremium: false, limit: 1, limitEnabled: true, pageLimit: 3 },
+
+    pdf_to_word: { isPremium: false, limit: 1, limitEnabled: true, pageLimit: 5 },
+    word_to_pdf: { isPremium: false, limit: 2, limitEnabled: true },
+
+    merge: { isPremium: false, limit: 1, limitEnabled: true, fileLimit: 2 },
+    split: { isPremium: false, limit: 1, limitEnabled: true, pageLimit: 1 },
+    compress: { isPremium: false, limit: 3, limitEnabled: true, fileLimit: 3 },
+    edit: { isPremium: true },
+    organize: { isPremium: false, limit: 1, limitEnabled: true, pageLimit: 5 },
+    pdf2jpg: { isPremium: false, limit: 1, limitEnabled: true, pageLimit: 3 },
+    img2pdf: { isPremium: false, limit: 5, limitEnabled: true, fileLimit: 10 },
+    signature: { isPremium: true },
+    lock: { isPremium: true },
+    rename: { isPremium: true },
+    magic_color: { isPremium: false, limit: 2, limitEnabled: true, pageLimit: 5 },
+    auto_crop: { isPremium: false, limit: 3, limitEnabled: true, fileLimit: 3 }
+};
+
+
+
+
+// ========== RENDER TOOL SETTINGS ==========
+async function renderToolsConfig() {
+
+    const container = document.getElementById("tools-config-container");
+    container.innerHTML = "<p style='color:#94A3B8;'>Loading...</p>";
+
+    let current = {};
+
+    try {
+        const snap = await window.get(
+            window.ref(window.db, "settings/tools")
+        );
+
+        current = snap.exists() ? (snap.val() || {}) : {};
+
+    } catch (e) {
+        console.error("Tool settings load error:", e);
+        container.innerHTML =
+            "<p style='color:#EF4444;'>Settings load nahi hui. Dobara try karein.</p>";
+        return;
+    }
+
+    container.innerHTML = "";
+
+    ALL_TOOLS.forEach(tool => {
+
+        const cfg = {
+            ...(TOOL_DEFAULTS[tool.key] || {}),
+            ...(current[tool.key] || {})
+        };
+
+        const isPremium = cfg.isPremium === true;
+        const isMaintenance = cfg.isMaintenance === true;
+
+        const limit = cfg.limit ?? "";
+        const limitEnabled =
+            cfg.limitEnabled !== false && Number(limit) > 0;
+
+        const fileLimit = cfg.fileLimit ?? cfg.pageLimit ?? "";
+
+        const row = document.createElement("div");
+
+        row.style.cssText =
+            "background:#1E293B;padding:15px;border-radius:10px;border:1px solid #334155;display:flex;flex-wrap:wrap;gap:12px;align-items:center;";
+
+        row.innerHTML = `
+            <div style="min-width:160px;">
+                <span style="font-size:20px;">${tool.icon}</span>
+                <b style="color:white;margin-left:8px;">${tool.label}</b>
+            </div>
+
+            <select data-tool="${tool.key}" data-field="type"
+                style="padding:8px;border-radius:6px;background:#0F172A;color:white;border:1px solid #334155;">
+                <option value="free" ${!isPremium ? "selected" : ""}>FREE</option>
+                <option value="premium" ${isPremium ? "selected" : ""}>PREMIUM</option>
+            </select>
+
+            <label style="display:flex;align-items:center;gap:6px;color:#FCA5A5;font-size:12px;">
+                <input type="checkbox"
+                    data-tool="${tool.key}"
+                    data-field="maintenance"
+                    ${isMaintenance ? "checked" : ""}>
+                Maintenance ON
+            </label>
+
+            <div data-tool="${tool.key}" data-field="limit-box"
+                style="display:${!isPremium ? "flex" : "none"};gap:8px;align-items:center;flex-wrap:wrap;">
+
+                <label style="display:flex;align-items:center;gap:6px;color:#CBD5E1;font-size:12px;">
+                    <input type="checkbox"
+                        data-tool="${tool.key}"
+                        data-field="limitEnabled"
+                        ${limitEnabled ? "checked" : ""}>
+                    Daily limit ON
+                </label>
+
+                <label style="color:#94A3B8;font-size:12px;">Uses/day:</label>
+
+                <input type="number" min="1" step="1"
+                    data-tool="${tool.key}" data-field="limit"
+                    value="${limit}" placeholder="e.g. 10"
+                    style="width:78px;padding:8px;border-radius:6px;background:#0F172A;color:white;border:1px solid #334155;">
+            </div>
+
+            ${tool.hasFileLimit ? `
+                <div data-tool="${tool.key}" data-field="filelimit-box"
+                    style="display:${!isPremium ? "flex" : "none"};gap:8px;align-items:center;">
+
+                    <label style="color:#94A3B8;font-size:12px;">
+                        ${tool.fileLimitLabel}:
+                    </label>
+
+                    <input type="number" min="1"
+                        data-tool="${tool.key}" data-field="fileLimit"
+                        value="${fileLimit}" placeholder="e.g. 2"
+                        style="width:78px;padding:8px;border-radius:6px;background:#0F172A;color:white;border:1px solid #334155;">
+                </div>
+            ` : ""}
+
+            <div style="margin-left:auto;">
+                <span data-tool="${tool.key}" data-field="badge"
+                    style="font-size:11px;padding:4px 10px;border-radius:20px;font-weight:bold;">
+                </span>
+            </div>
+        `;
+
+        container.appendChild(row);
+
+        const typeSelect =
+            row.querySelector('select[data-field="type"]');
+
+        const limitBox =
+            row.querySelector('[data-field="limit-box"]');
+
+        const fileLimitBox =
+            row.querySelector('[data-field="filelimit-box"]');
+
+        const limitToggle =
+            row.querySelector('input[data-field="limitEnabled"]');
+
+        const limitInput =
+            row.querySelector('input[data-field="limit"]');
+
+        const badge =
+            row.querySelector('[data-field="badge"]');
+
+        const maintenanceToggle =
+            row.querySelector('input[data-field="maintenance"]');
+
+        const refreshRow = () => {
+
+            const free = typeSelect.value === "free";
+            const maintenance = maintenanceToggle.checked;
+
+            if (limitBox) {
+                limitBox.style.display = free ? "flex" : "none";
+            }
+
+            if (fileLimitBox) {
+                fileLimitBox.style.display = free ? "flex" : "none";
+            }
+
+            if (limitInput) {
+                limitInput.disabled =
+                    !free || !limitToggle || !limitToggle.checked;
+            }
+
+            if (maintenance) {
+                badge.textContent = "🛠️ MAINTENANCE";
+                badge.style.background = "rgba(239,68,68,.18)";
+                badge.style.color = "#F87171";
+
+            } else if (free) {
+                badge.textContent = "✅ FREE";
+                badge.style.background = "rgba(16,185,129,.15)";
+                badge.style.color = "#10B981";
+
+            } else {
+                badge.textContent = "👑 PRO ONLY";
+                badge.style.background = "rgba(245,158,11,.15)";
+                badge.style.color = "#F59E0B";
+            }
+        };
+
+        typeSelect.addEventListener("change", refreshRow);
+
+        if (limitToggle) {
+            limitToggle.addEventListener("change", refreshRow);
+        }
+
+        maintenanceToggle.addEventListener("change", refreshRow);
+
+        refreshRow();
+    });
+}
+
+
+// ========== SAVE TOOL SETTINGS ==========
+async function saveToolsConfig() {
+
+    const statusEl = document.getElementById("save-tools-status");
+
+    statusEl.textContent = "Saving...";
+    statusEl.style.color = "#94A3B8";
+
+    let existing = {};
+
+    try {
+        const snap = await window.get(
+            window.ref(window.db, "settings/tools")
+        );
+
+        existing = snap.exists() ? (snap.val() || {}) : {};
+
+    } catch (e) {
+        statusEl.textContent =
+            "❌ Existing settings read nahi ho payi. Save rok diya gaya.";
+        statusEl.style.color = "#EF4444";
+        return;
+    }
+
+    // Purani settings aur unknown tools ko preserve karo
+    const payload = { ...existing };
+
+    for (const tool of ALL_TOOLS) {
+
+        const typeEl = document.querySelector(
+            `select[data-tool="${tool.key}"][data-field="type"]`
+        );
+
+        const limitEl = document.querySelector(
+            `input[data-tool="${tool.key}"][data-field="limit"]`
+        );
+
+        const limitToggle = document.querySelector(
+            `input[data-tool="${tool.key}"][data-field="limitEnabled"]`
+        );
+
+        const fileLimitEl = document.querySelector(
+            `input[data-tool="${tool.key}"][data-field="fileLimit"]`
+        );
+
+        const maintenanceToggle = document.querySelector(
+            `input[data-tool="${tool.key}"][data-field="maintenance"]`
+        );
+
+        if (!typeEl || !maintenanceToggle) continue;
+
+        // Existing values ko preserve karke update karo
+        const cfg = {
+            ...(existing[tool.key] || {}),
+            isPremium: typeEl.value === "premium",
+            isMaintenance: maintenanceToggle.checked
+        };
+
+        if (!cfg.isPremium) {
+
+            const enabled = !!limitToggle?.checked;
+            cfg.limitEnabled = enabled;
+
+            const lim = parseInt(limitEl?.value || "0", 10);
+
+            if (enabled && (!Number.isFinite(lim) || lim < 1)) {
+                statusEl.textContent =
+                    "❌ " + tool.label +
+                    ": Daily limit 1 ya usse zyada rakhein, ya Daily limit OFF karein.";
+
+                statusEl.style.color = "#EF4444";
+                return;
+            }
+
+            if (lim > 0) {
+                cfg.limit = lim;
+            }
+
+            if (tool.hasFileLimit) {
+
+                const flim = parseInt(fileLimitEl?.value || "0", 10);
+
+                if (!Number.isFinite(flim) || flim < 1) {
+                    statusEl.textContent =
+                        "❌ " + tool.label +
+                        ": " + tool.fileLimitLabel +
+                        " kam se kam 1 rakhein.";
+
+                    statusEl.style.color = "#EF4444";
+                    return;
+                }
+
+                if (
+                    ["scan", "split", "organize", "pdf2jpg",
+                     "ocr_pdf", "fast_ocr_pdf", "pdf_to_word"].includes(tool.key)
+                ) {
+                    cfg.pageLimit = flim;
+                } else {
+                    cfg.fileLimit = flim;
+                }
+            }
+        }
+
+        payload[tool.key] = cfg;
+    }
+
+    try {
+
+        await window.set(
+            window.ref(window.db, "settings/tools"),
+            payload
+        );
+
+        statusEl.textContent =
+            "✅ Saved! Tool settings aur Maintenance status update ho gaye.";
+
+        statusEl.style.color = "#10B981";
+
+        setTimeout(() => {
+            statusEl.textContent = "";
+        }, 5000);
+
+    } catch (e) {
+
+        statusEl.textContent = "❌ Error: " + e.message;
+        statusEl.style.color = "#EF4444";
+    }
+}
+
+
+// Existing Admin functions ko preserve karo
+window.renderToolsConfig = renderToolsConfig;
+window.saveToolsConfig = saveToolsConfig;
+window.searchUsers = searchUsers;
+window.adminGrantPro = adminGrantPro;
+window.adminRevokePro = adminRevokePro;
+window.adminResetUsage = adminResetUsage;
+window.adminToggleBlock = adminToggleBlock;
+
+document.getElementById("save-tools-btn")
+    .addEventListener("click", saveToolsConfig);
+
+// renderToolsConfig called when Tools tab opens (in showTab)
+// ========== USER SEARCH ==========
+async function searchUsers() {
+    const q = document.getElementById("user-search-input").value.trim().toLowerCase();
+    const results = document.getElementById("user-search-results");
+
+    if (q.length < 2) {
+        results.innerHTML = "<p style='color:#F59E0B;'>At least 2 characters type karo.</p>";
+        return;
+    }
+
+    results.innerHTML = "<p style='color:#94A3B8;'>Searching...</p>";
+
+    try {
+        const snap = await window.get(window.ref(window.db, 'users'));
+        if (!snap.exists()) {
+            results.innerHTML = "<p style='color:#94A3B8;'>Koi user nahi mila.</p>";
+            return;
+        }
+
+        const allUsers = snap.val();
+        const matches = [];
+
+        Object.keys(allUsers).forEach(uid => {
+            const u = allUsers[uid] || {};
+            const email = (u.email || "").toLowerCase();
+            const name = (u.name || "").toLowerCase();
+            const uidLower = uid.toLowerCase();
+            if (email.includes(q) || name.includes(q) || uidLower.includes(q)) {
+                matches.push({ uid, ...u });
+            }
+        });
+
+        if (matches.length === 0) {
+            results.innerHTML = "<p style='color:#94A3B8;'>Koi user match nahi kiya.</p>";
+            return;
+        }
+
+        results.innerHTML = "";
+        matches.slice(0, 20).forEach(user => {
+            const isProActive = user.isPro === true && user.expiry > Date.now();
+            const expiryStr = user.expiry ? new Date(user.expiry).toLocaleDateString('en-GB') : "—";
+
+            const adminDateParts = new Intl.DateTimeFormat('en-CA', {
+                timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit'
+            }).formatToParts(new Date());
+            const adminDate = {};
+            adminDateParts.forEach(part => { if (part.type !== 'literal') adminDate[part.type] = part.value; });
+            const todayKey = `${adminDate.year}-${adminDate.month}-${adminDate.day}`;
+            const usage = (user.dailyUsage && user.dailyUsage[todayKey]) || user.usage || {};
+            let usageHtml = "";
+            Object.keys(usage).forEach(tool => {
+                usageHtml += `<span style="background: #0F172A; color: #F8FAFC; padding: 3px 8px; border-radius: 6px; font-size: 11px; margin: 2px;">${tool}: <b>${usage[tool]}</b></span>`;
+            });
+            if (!usageHtml) usageHtml = "<span style='color:#64748B; font-size:11px;'>Aaj abhi koi usage nahi</span>";
+
+            const card = document.createElement("div");
+            card.style.cssText = "background: #1E293B; padding: 15px; border-radius: 10px; border: 1px solid #334155; margin-bottom: 10px;";
+            card.innerHTML = `
+                <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 8px;">
+                    <div>
+                        <b style="color: white; font-size: 15px;">${user.name || "User_" + user.uid?.slice(-4)}</b>
+                        <p style="color: #94A3B8; font-size: 12px; margin: 3px 0;">${user.email || "No email"}</p>
+                        <p style="color: #64748B; font-size: 10px; margin: 0; font-family: monospace;">UID: ${user.uid}</p>
+                    </div>
+                    <span style="padding: 4px 10px; border-radius: 20px; font-size: 11px; font-weight: bold;
+                                 background: ${isProActive ? 'rgba(16,185,129,0.15)' : 'rgba(148,163,184,0.15)'};
+                                 color: ${isProActive ? '#10B981' : '#94A3B8'};">
+                        ${isProActive ? "👑 PRO" : "FREE"}
+                    </span>
+                </div>
+
+                <div style="display: flex; gap: 15px; margin-bottom: 10px; flex-wrap: wrap;">
+                    <div style="color: #94A3B8; font-size: 12px;">📄 PDFs: <b style="color: white;">${user.pdfCount || 0}</b></div>
+                    <div style="color: #94A3B8; font-size: 12px;">📅 Expiry: <b style="color: white;">${isProActive ? expiryStr : "—"}</b></div>
+                    <div style="color: #94A3B8; font-size: 12px;">📊 Plan: <b style="color: white;">${user.planType || "FREE"}</b></div>
+                </div>
+
+                <div style="background: #0F172A; padding: 8px; border-radius: 8px; margin-bottom: 10px;">
+                    <p style="color: #94A3B8; font-size: 11px; margin: 0 0 5px 0;">Tool Usage:</p>
+                    <div style="display: flex; flex-wrap: wrap; gap: 4px;">${usageHtml}</div>
+                </div>
+
+                <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                    ${isProActive
+                        ? `<button onclick="adminRevokePro('${user.uid}')" style="background: #EF4444; color: white; border: none; padding: 6px 12px; border-radius: 6px; font-size: 11px; cursor: pointer;">Revoke PRO</button>`
+                        : `<button onclick="adminGrantPro('${user.uid}')" style="background: #10B981; color: white; border: none; padding: 6px 12px; border-radius: 6px; font-size: 11px; cursor: pointer;">Grant PRO (30d)</button>`
+                    }
+                    <button onclick="adminResetUsage('${user.uid}')" style="background: #F59E0B; color: white; border: none; padding: 6px 12px; border-radius: 6px; font-size: 11px; cursor: pointer;">Reset Usage</button>
+                    <button onclick="adminToggleBlock('${user.uid}', ${user.isBlocked === true})" style="background: ${user.isBlocked ? '#10B981' : '#EF4444'}; color: white; border: none; padding: 6px 12px; border-radius: 6px; font-size: 11px; cursor: pointer;">
+                        ${user.isBlocked ? "Unblock" : "Block"}
+                    </button>
+                </div>
+            `;
+            results.appendChild(card);
+        });
+    } catch(e) {
+        console.error(e);
+        results.innerHTML = "<p style='color:#EF4444;'>Error: " + e.message + "</p>";
+    }
+}
+
+async function adminGrantPro(uid) {
+    if (!confirm("Grant 30-day PRO to this user?")) return;
+    try {
+        await window.callAdminFunction({ action: "grantPro", userId: uid, days: 30 });
+        alert("✅ PRO granted!");
+        searchUsers();
+    } catch(e) { alert("Error: " + e.message); }
+}
+
+async function adminRevokePro(uid) {
+    if (!confirm("Revoke PRO from this user?")) return;
+    try {
+        await window.callAdminFunction({ action: "revokePro", userId: uid });
+        alert("✅ PRO revoked!");
+        searchUsers();
+    } catch(e) { alert("Error: " + e.message); }
+}
+
+async function adminResetUsage(uid) {
+    if (!confirm("Reset all tool usage for this user?")) return;
+    try {
+        await window.callAdminFunction({ action: "resetUsage", userId: uid });
+        alert("✅ Daily usage reset!");
+        searchUsers();
+    } catch(e) { alert("Error: " + e.message); }
+}
+
+async function adminToggleBlock(uid, currentlyBlocked) {
+    if (!confirm(currentlyBlocked ? "Unblock this user?" : "Block this user?")) return;
+    try {
+        await window.callAdminFunction({ action: "toggleBlock", userId: uid, blocked: !currentlyBlocked });
+        alert("✅ Done!");
+        searchUsers();
+    } catch(e) { alert("Error: " + e.message); }
+}
+
+document.getElementById("user-search-btn").addEventListener("click", searchUsers);
+document.getElementById("user-search-input").addEventListener("keypress", (e) => {
+    if (e.key === "Enter") searchUsers();
+});
+    </script>
+</body>
+</html>

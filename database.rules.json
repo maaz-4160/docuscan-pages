@@ -1,0 +1,102 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "admins": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": false
+      }
+    },
+    "users": {
+      ".read": "auth != null && root.child('admins').child(auth.uid).val() === true",
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || root.child('admins').child(auth.uid).val() === true)",
+        ".write": "auth != null && root.child('admins').child(auth.uid).val() === true",
+        "name": {
+          ".write": "auth != null && auth.uid === $uid",
+          ".validate": "newData.isString() && newData.val().length <= 80"
+        },
+        "pdfCount": {
+          ".write": "auth != null && auth.uid === $uid",
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10000000"
+        },
+        "pdfHistory": {
+          "$item": {
+            ".write": "auth != null && auth.uid === $uid",
+            ".validate": "newData.isString() || newData.hasChildren()"
+          }
+        },
+        "resetPin": {
+          ".write": "auth != null && (root.child('admins').child(auth.uid).val() === true || (auth.uid === $uid && newData.val() === false))",
+          ".validate": "newData.isBoolean()"
+        },
+        "dailyUsage": {
+          ".read": "auth != null && (auth.uid === $uid || root.child('admins').child(auth.uid).val() === true)"
+        },
+        "history": {
+          ".read": "auth != null && (auth.uid === $uid || root.child('admins').child(auth.uid).val() === true)"
+        }
+      },
+      ".indexOn": [
+        "email"
+      ]
+    },
+    "payments": {
+      "$uid": {
+        ".read": "auth != null && root.child('admins').child(auth.uid).val() === true",
+        ".write": "auth != null && root.child('admins').child(auth.uid).val() === true"
+      },
+      ".read": "auth != null && root.child('admins').child(auth.uid).val() === true"
+    },
+    "transactions": {
+      ".read": "auth != null && root.child('admins').child(auth.uid).val() === true",
+      "$id": {
+        ".write": "auth != null && root.child('admins').child(auth.uid).val() === true"
+      }
+    },
+    "redeemCodes": {
+      ".read": "auth != null && root.child('admins').child(auth.uid).val() === true",
+      "$code": {
+        ".write": "auth != null && root.child('admins').child(auth.uid).val() === true"
+      }
+    },
+    "settings": {
+      ".read": true,
+      ".write": "auth != null && root.child('admins').child(auth.uid).val() === true"
+    },
+    "messages": {
+      ".read": "auth != null && root.child('admins').child(auth.uid).val() === true",
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || root.child('admins').child(auth.uid).val() === true)",
+        ".write": "auth != null && root.child('admins').child(auth.uid).val() === true",
+        "chats": {
+          "$messageId": {
+            ".write": "auth != null && (root.child('admins').child(auth.uid).val() === true || auth.uid === $uid)",
+            ".validate": "newData.hasChildren(['sender','text','timestamp']) && ((newData.child('sender').val() === 'user' && auth.uid === $uid) || (newData.child('sender').val() === 'admin' && root.child('admins').child(auth.uid).val() === true)) && newData.child('text').isString() && newData.child('text').val().length <= 2000 && newData.child('timestamp').isNumber() && newData.child('timestamp').val() <= now + 60000"
+          }
+        },
+        "userName": {
+          ".write": "auth != null && auth.uid === $uid",
+          ".validate": "newData.isString() && newData.val().length <= 120"
+        },
+        "lastMessage": {
+          ".write": "auth != null && auth.uid === $uid",
+          ".validate": "newData.isString() && newData.val().length <= 2000"
+        },
+        "lastTimestamp": {
+          ".write": "auth != null && auth.uid === $uid",
+          ".validate": "newData.isNumber() && newData.val() <= now + 60000"
+        },
+        "unreadByAdmin": {
+          ".write": "auth != null && (root.child('admins').child(auth.uid).val() === true || (auth.uid === $uid && newData.val() === true))",
+          ".validate": "newData.isBoolean()"
+        },
+        "unreadByUser": {
+          ".write": "auth != null && (root.child('admins').child(auth.uid).val() === true || (auth.uid === $uid && newData.val() === false))",
+          ".validate": "newData.isBoolean()"
+        }
+      }
+    }
+  }
+}

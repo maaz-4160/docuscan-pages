@@ -1,0 +1,8 @@
+name = "docuscan-pages"
+pages_build_output_dir = "."
+compatibility_date = "2026-12-14"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+FIREBASE_PROJECT_ID = "duescan-df67e"
+FIREBASE_DATABASE_URL = "https://duescan-df67e-default-rtdb.firebaseio.com"
