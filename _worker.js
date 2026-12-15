@@ -93,7 +93,6 @@ async function account(request,env,c) {
     profile={...(legacy||{}),email,joinedAt:legacy?.joinedAt||now(),lastLogin:now(),isPro:legacy?.isPro===true||expiry>now(),expiry,isBlocked:legacy?.isBlocked===true,usage:legacy?.usage||{},pdfCount:Number(legacy?.pdfCount||0)};
     await put(env,path,profile); if (legacyId) await del(env,`users/${legacyId}`);
   } else { profile={...profile,email,lastLogin:now()}; await patch(env,path,{email,lastLogin:profile.lastLogin}); }
-  // Migrate a legacy email-keyed payment even when the UID profile already exists.
   const paymentIds=[...(legacyId?[legacyId]:[]),...candidates];
   const currentPayment=await get(env,`payments/${c.uid}`);
   if (!currentPayment) for (const oldId of [...new Set(paymentIds)]) {
@@ -166,72 +165,8 @@ async function fastOcr(request,env,c) {
   const b=await parseBody(request,7_500_000), file=b.fileBase64, mime=b.mimeType;
   if(typeof file!=='string'||!file.length||file.length>5_600_000)return err('File is empty or too large; use a file under about 4 MB');
   if(!['image/jpeg','image/png','image/tiff','application/pdf'].includes(mime))return err('Unsupported file type. Use PDF, JPG, PNG, or TIFF');
-  const clean=file.replace(/\s/g,'').replace(/^data:[^,]+,/,''); let bytes; try{bytes=Uint8Array.from(atob(clean),x=>x.charCodeAt(0));}catch{return err('Invalid base64 file data');}
-  let pages=1, aspect=null; if(mime==='application/pdf'){try{const src=await PDFDocument.load(bytes);pages=src.getPageCount();const p=src.getPages()[0];if(p)aspect=p.getWidth()/p.getHeight();}catch{return err('Invalid or encrypted PDF');}}
-  const profile=await get(env,`users/${c.uid}`),cfg={...(DEFAULTS.fast_ocr_pdf||{}),...(await get(env,'settings/tools/fast_ocr_pdf')||{})}; if(!profile||profile.isBlocked)return err('Account unavailable or blocked',403);
-  const pro=profile.isPro===true&&Number(profile.expiry||0)>now();if(cfg.isMaintenance)return err('Fast OCR is temporarily under maintenance',423);if(!pro&&cfg.isPremium)return err('Fast OCR requires an active PRO plan',403);
-  const pageLimit=Number(cfg.pageLimit);if(!pro&&cfg.limitEnabled!==false&&pageLimit>0&&pages>pageLimit)return err(`Free users can process up to ${pageLimit} pages per Fast OCR request`,429);
-  const date=new Intl.DateTimeFormat('en-CA',{timeZone:'Asint=Number(b.count||1), subKey=String(b.subKey||'');
-  if (!Object.hasOwn(DEFAULTS,tool)) return err('Unknown tool');
-  if (!['check','increment','per_call'].includes(action)||!Number.isInteger(count)||count<1||count>500) return err('Invalid usage request');
-  if (action==='per_call'&&!['fileLimit','pageLimit'].includes(subKey)) return err('Invalid per-operation limit type');
-  const [profile,cfgRaw]=await Promise.all([get(env,`users/${c.uid}`),get(env,`settings/tools/${tool}`)]); const cfg={...DEFAULTS[tool],...(cfgRaw||{})};
-  if (!profile||profile.isBlocked) return err('Account unavailable',403);
-  const pro=profile.isPro===true&&Number(profile.expiry||0)>now();
-  if (cfg.isMaintenance===true) return err('This tool is temporarily under maintenance',423,'maintenance');
-  if (!pro&&cfg.isPremium===true) return err('This tool requires PRO',403,'premium');
-  if (action==='per_call') { const limit=Number(cfg[subKey]); return json(!pro&&cfg.limitEnabled!==false&&limit>0&&count>limit?{allowed:false,reason:'per_call',limit}:{allowed:true}); }
-  const date=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()); const p=`users/${c.uid}/dailyUsage/${date}/${tool}`;
-  if (action==='check') { const used=Number(await get(env,p)||0), limit=Number(cfg.limit); return json(!pro&&cfg.limitEnabled!==false&&limit>0&&used+count>limit?{allowed:false,reason:'limit',used,limit}:{allowed:true,used,limit:pro?null:limit}); }
-  if (pro||cfg.limitEnabled===false||!(Number(cfg.limit)>0)) return json({ok:true,pro});
-  const result=await tx(env,p,v=>{const used=Number(v||0);return used+count>Number(cfg.limit)?undefined:used+count;});
-  return result.committed?json({ok:true,used:Number(result.snapshot||0)}):json({ok:false,allowed:false,reason:'limit',used:Number(result.snapshot||0),limit:Number(cfg.limit)},409);
-}
-function daysFor(plan) { const p=String(plan||'').trim().toLowerCase().replace(/[_-]+/g,' ').replace(/\s+/g,' '); if (/yearly|annual|1 year/.test(p)) return 365; if (/monthly|1 month/.test(p)) return 30; const d=p.match(/(\d{1,4})\s*days?/); if(d)return Number(d[1]); const m=p.match(/(\d{1,3})\s*months?/); return m?Number(m[1])*30:0; }
-async function redeem(env,c,b) {
-  const code=String(b.code||'').trim().toUpperCase(); if(!/^[A-Z0-9_-]{4,40}$/.test(code)) return err('Invalid code format');
-  let duration=0; const claim=await tx(env,`redeemCodes/${code}`,v=>{if(!v||v.isUsed===true||String(v.status||'').toLowerCase()==='used')return undefined;const t=now(),expires=Number(v.expiresAt||v.expiry||0);if((expires>0&&expires<=t)||v.isActive===false||['expired','disabled'].includes(String(v.status||'').toLowerCase()))return undefined;const minutes=Number(v.minutes||(Number(v.days||0)*1440));if(!Number.isFinite(minutes)||minutes<1||minutes>5256000)return undefined;duration=minutes;return {...v,isUsed:true,status:'used',usedBy:c.uid,usedAt:t};});
-  if(!claim.committed||!duration) return err('Code invalid, expired, or already used',409);
-  let expiry=0; const profile=await tx(env,`users/${c.uid}`,p=>{if(!p||p.isBlocked)return undefined;expiry=Math.max(now(),Number(p.expiry||0))+duration*60000;return {...p,isPro:true,expiry,planType:(claim.snapshot.displayText||`${duration} minutes`)+' PRO'};});
-  if(!profile.committed){await patch(env,`redeemCodes/${code}`,{isUsed:false,status:'unused',usedBy:null,usedAt:null});return err('Account unavailable',403);}
-  await put(env,`users/${c.uid}/history/${now()}`,{plan:`Redeem Code (${code})`,amount:0,date:now(),status:'approved'}); return json({ok:true,expiry});
-}
-async function paymentSubmit(env,c,b) {
-  const utr=String(b.utr||'').trim(),amount=Number(b.amount),plan=String(b.plan||'').trim().slice(0,80);
-  if(!/^[A-Za-z0-9]{10,30}$/.test(utr)||!Number.isFinite(amount)||amount<=0||amount>1000000||!plan)return err('Invalid payment details');
-  const profile=await get(env,`users/${c.uid}`); if(!profile||profile.isBlocked)return err('Account blocked',403);
-  const result=await tx(env,`payments/${c.uid}`,old=>old?.status==='pending'?undefined:{userId:c.uid,name:String(profile.name||c.decoded.email||'User').slice(0,100),utr,amount,plan,status:'pending',type:'topup',timestamp:now()});
-  return result.committed?json({ok:true}):err('A payment request is already pending',409);
-}
-async function adminAction(env,c,b) {
-  const action=String(b.action||''), uid=String(b.userId||b.uid||''); if(!cleanUid(uid))return err('Invalid target user ID'); const up=`users/${uid}`;
-  if(action==='approvePayment') {
-    const utr=String(b.utr||'').trim(); if(!/^[A-Za-z0-9]{10,30}$/.test(utr))return err('Invalid UTR');
-    const payments=await get(env,'payments')||{}; let path=`payments/${uid}`, payment=await get(env,path);
-    const match=p=>p&&String(p.userId||uid)===uid&&String(p.utr??p.UTR??'').trim()===utr&&['pending','processing'].includes(String(p.status??'pending').toLowerCase());
-    if(!match(payment)){let found=null;for(const [k,v] of Object.entries(payments)){if(match(v)){found=`payments/${k}`;payment=v;break;}if(v&&typeof v==='object')for(const [rk,rv] of Object.entries(v))if(match(rv)){found=`payments/${k}/${rk}`;payment=rv;break;}if(found)break;}if(found)path=found;}
-    if(!match(payment))return err('Matching pending payment not found',409,'payment_record_not_found');
-    const days=daysFor(payment.plan), amount=Number(payment.amount); if(!Number.isInteger(days)||days<1||days>3650||!Number.isFinite(amount)||amount<=0)return err('Payment plan or amount is invalid');
-    const key=utr.replace(/[.#$\[\]/]/g,'_'); const claim=await tx(env,`transactions/${key}`,old=>old&&(old.utr!==utr||old.userId!==uid||old.status==='approved')?undefined:(old||{userId:uid,utr,amount,plan:payment.plan,status:'processing',date:now(),approvedBy:c.uid})); if(!claim.committed)return err('This UTR has already been used',409);
-    const update=await tx(env,up,p=>{if(!p||p.isBlocked)return undefined;if(p.lastPaymentUTR===utr)return p;return {...p,isPro:true,expiry:Math.max(now(),Number(p.expiry||0))+days*86400000,planType:String(payment.plan||`${days} Days PRO`),lastPaymentUTR:utr,lastPaymentAt:now()};});
-    if(!update.committed||!update.snapshot||update.snapshot.isBlocked){await del(env,`transactions/${key}`);return err('Target user profile missing or blocked',403);}
-    await patch(env,`transactions/${key}`,{status:'approved',expiry:Number(update.snapshot.expiry||0),approvedAt:now(),approvedBy:c.uid}); await del(env,path); await put(env,`${up}/history/${now()}`,{plan:String(payment.plan||`${days} Days PRO`),amount,utr,date:now(),status:'approved'});
-    return json({ok:true,userId:uid,isPro:true,expiry:Number(update.snapshot.expiry||0),days});
-  }
-  if(action==='grantPro'){const days=Number(b.days||30);if(!Number.isInteger(days)||days<1||days>3650)return err('Invalid PRO duration');const r=await tx(env,up,p=>!p||p.isBlocked?undefined:{...p,isPro:true,expiry:Math.max(now(),Number(p.expiry||0))+days*86400000,planType:`${days} Days PRO (Admin)`});return r.committed?json({ok:true,expiry:r.snapshot.expiry}):err('User profile not found or blocked',404);}
-  if(action==='revokePro'){await patch(env,up,{isPro:false,expiry:0,planType:'FREE'});return json({ok:true});}
-  if(action==='toggleBlock'){const blocked=b.blocked===true, p=await get(env,up);if(!p)return err('User profile not found',404);await patch(env,up,{isBlocked:blocked});return json({ok:true,isBlocked:blocked});}
-  if(action==='resetUsage'){const p=await get(env,up);if(!p)return err('User profile not found',404);await patch(env,up,{usage:null,dailyUsage:null});return json({ok:true});}
-  if(action==='resetPin'){const p=await get(env,up);if(!p)return err('User profile not found',404);const t=now();await put(env,`${up}/resetPin`,true);await put(env,`messages/${uid}/chats/${t}`,{sender:'admin',text:'🔓 Aapka PIN reset kar diya gaya hai. App khulte hi naya PIN set karein.',timestamp:t,status:'sent'});await patch(env,`messages/${uid}`,{lastMessage:'Admin: PIN reset',lastTimestamp:t,unreadByUser:true});return json({ok:true});}
-  if(action==='rejectPayment'){const p=await get(env,`payments/${uid}`);if(!p)return err('Payment request not found',404);if(p.status==='processing')return err('Payment is currently being processed',409);await del(env,`payments/${uid}`);return json({ok:true});}
-  return err('Unknown admin action');
-}
-async function fastOcr(request,env,c) {
-  const key=env.OCR_API_KEY||env.OCR_SPACE_API_KEY; if(!key)return err('OCR_API_KEY Secret is not configured',503);
-  const b=await parseBody(request,7_500_000), file=b.fileBase64, mime=b.mimeType;
-  if(typeof file!=='string'||!file.length||file.length>5_600_000)return err('File is empty or too large; use a file under about 4 MB');
-  if(!['image/jpeg','image/png','image/tiff','application/pdf'].includes(mime))return err('Unsupported file type. Use PDF, JPG, PNG, or TIFF');
-  const clean=file.replace(/\s/g,'').replace(/^data:[^,]+,/,''); let bytes; try{bytes=Uint8Array.from(atob(clean),x=>x.charCodeAt(0));}catch{return err('Invalid base64 file data');}
+  const clean=file.replace(/\s/g,'').replace(/^data:[^,]+,/, '');
+  let bytes; try{bytes=Uint8Array.from(atob(clean),x=>x.charCodeAt(0));}catch{return err('Invalid base64 file data');}
   let pages=1, aspect=null; if(mime==='application/pdf'){try{const src=await PDFDocument.load(bytes);pages=src.getPageCount();const p=src.getPages()[0];if(p)aspect=p.getWidth()/p.getHeight();}catch{return err('Invalid or encrypted PDF');}}
   const profile=await get(env,`users/${c.uid}`),cfg={...(DEFAULTS.fast_ocr_pdf||{}),...(await get(env,'settings/tools/fast_ocr_pdf')||{})}; if(!profile||profile.isBlocked)return err('Account unavailable or blocked',403);
   const pro=profile.isPro===true&&Number(profile.expiry||0)>now();if(cfg.isMaintenance)return err('Fast OCR is temporarily under maintenance',423);if(!pro&&cfg.isPremium)return err('Fast OCR requires an active PRO plan',403);
@@ -243,7 +178,7 @@ async function fastOcr(request,env,c) {
   if(!ocr.ok||result.IsErroredOnProcessing||!result.SearchablePDFURL)return err('OCR provider could not create the searchable PDF. Check API quota and input format.',502);
   let url;try{url=new URL(result.SearchablePDFURL);}catch{return err('OCR provider returned an invalid PDF link',502);}if(url.protocol!=='https:'||!/(^|\.)ocr\.space$/i.test(url.hostname))return err('OCR provider returned an untrusted PDF link',502);
   const download=await fetch(url,{signal:AbortSignal.timeout(60000)});if(!download.ok)return err('OCR completed but PDF download failed',502);let pdf=new Uint8Array(await download.arrayBuffer());if(pdf.length<5||new TextDecoder().decode(pdf.slice(0,5))!=='%PDF-')return err('OCR result was not a valid PDF',502);
-  if(aspect){try{const source=await PDFDocument.load(pdf), out=await PDFDocument.create(), margin=25, foot=16;for(const page of source.getPages()){const {width,height}=page.getSize(), contentWidth=Math.min(width,height*aspect), embedded=await out.embedPage(page,{left:0,bottom:foot,right:contentWidth,top:height}), target=out.addPage([595.28,841.89]), aw=545.28, ah=791.89, scale=Math.min(aw/contentWidth,ah/(height-foot)), w=contentWidth*scale,h=(height-foot)*scale;target.drawPage(embedded,{x:(595.28-w)/2,y:8+(ah-h)/2,width:w,height:h});}pdf=await out.save();}catch{ /* Keep provider PDF if optional formatting cannot be applied. */ }}
+  if(aspect){try{const source=await PDFDocument.load(pdf), out=await PDFDocument.create(), margin=25, foot=16;for(const page of source.getPages()){const {width,height}=page.getSize(), contentWidth=Math.min(width,height*aspect), embedded=await out.embedPage(page,{left:0,bottom:foot,right:contentWidth,top:height}), target=out.addPage([595.28,841.89]), aw=545.28, ah=791.89, scale=Math.min(aw/contentWidth,ah/(height-foot)), w=contentWidth*scale,h=(height-foot)*scale;target.drawPage(embedded,{x:(595.28-w)/2,y:8+(ah-h)/2,width:w,height:h});}pdf=await out.save();}catch{}}
   if(!pro&&cfg.limitEnabled!==false&&limit>0){const t=await tx(env,usagePath,v=>Number(v||0)+1);if(!t.committed)return err('Daily Fast OCR limit reached while processing',429);}
   return new Response(pdf,{status:200,headers:{'content-type':'application/pdf','content-disposition':'attachment; filename="Fast_OCR.pdf"','cache-control':'no-store','Permissions-Policy':'camera=(self)'}});
 }
@@ -265,3 +200,17 @@ export async function onRequest({ request, env, params }) {
     return err('API route not found',404);
   } catch(e) { return err(e.message||'Request failed',e.status||500,e.code); }
 }
+
+export default {
+  async fetch(request, env, ctx) {
+    const url = new URL(request.url);
+    if (!url.pathname.startsWith('/api/') && url.pathname !== '/api') {
+      const res = await env.ASSETS.fetch(request);
+      const headers = new Headers(res.headers);
+      headers.set('Permissions-Policy', 'camera=(self)');
+      return new Response(res.body, { status: res.status, headers });
+    }
+    const path = url.pathname.replace(/^\/api\/?/, '');
+    return onRequest({ request, env, ctx, params: { path: path ? path.split('/') : [] } });
+  }
+};
