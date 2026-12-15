@@ -202,6 +202,20 @@ export async function onRequest({ request, env, params }) {
 }
 export default {
   async fetch(request, env, ctx) {
-    return onRequest({ request, env, ctx });
+    const url = new URL(request.url);
+
+    // Bhai agar /api nahi hai, toh site wali file dikha do
+    if (!url.pathname.startsWith('/api/') && url.pathname !== '/api') {
+      return env.ASSETS.fetch(request);
+    }
+
+    // Bhai /api/fast-ocr se 'fast-ocr' nikal lo
+    const path = url.pathname.replace(/^\/api\/?/, '');
+    return onRequest({
+      request,
+      env,
+      ctx,
+      params: { path: path ? path.split('/') : [] }
+    });
   }
-                          }
+};
