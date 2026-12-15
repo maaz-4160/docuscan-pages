@@ -27,10 +27,27 @@
 <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js"></script>
     
     <!-- Firebase SDK (User App) -->
-    <script type="module">
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-import { getDatabase, ref, set, onValue, get, update, runTransaction, off } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
-import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+
+import {
+    getAuth,
+    createUserWithEmailAndPassword,
+    signInWithEmailAndPassword,
+    onAuthStateChanged,
+    signOut
+} from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+
+import {
+    getDatabase,
+    ref,
+    set,
+    get,
+    update,
+    onValue,
+    off,
+    runTransaction
+} from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
 
         const firebaseConfig = {
             apiKey: "AIzaSyCLrWDGYAZL1m2gHaXKcc2Qxzx1vVByKw8",
@@ -47,6 +64,7 @@ import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, on
         const auth = getAuth(app); 
 
         window.auth = auth;
+window.signOut = signOut;
 window.runTransaction = runTransaction;
 window.off = off;
 window.onAuthStateChanged = onAuthStateChanged;
@@ -2862,6 +2880,47 @@ function openPDF(index) {
         document.getElementById("close-profile-btn").addEventListener("click", function() {
             document.getElementById("profile-modal").style.display = "none";
         });
+// ================= USER LOGOUT FIX =================
+document.getElementById("user-logout-btn").addEventListener("click", async function () {
+    const btn = this;
+
+    if (!confirm("Kya aap apne account se logout karna chahte hain?")) {
+        return;
+    }
+
+    btn.disabled = true;
+    btn.textContent = "Please wait...";
+
+    try {
+        const uid = localStorage.getItem("userId");
+
+        // Firebase session end karo
+        if (window.auth && window.auth.currentUser) {
+            await window.signOut(window.auth);
+        }
+
+        // Sirf account-related local data clear karo
+        localStorage.removeItem("userId");
+        localStorage.removeItem("userEmail");
+        localStorage.removeItem("isGuest");
+        localStorage.removeItem("isPro");
+        localStorage.removeItem("proExpiry");
+
+        if (uid) {
+            localStorage.removeItem("docuScanProCache:" + uid);
+        }
+
+        // App ko fresh state mein reload karo
+        location.reload();
+
+    } catch (error) {
+        console.error("Logout error:", error);
+        alert("Logout nahi ho paya: " + error.message);
+
+        btn.disabled = false;
+        btn.textContent = "🚪 Logout";
+    }
+});
 
         // ================= 17. HISTORY MODAL LOGIC =================
         document.getElementById("history-btn").addEventListener("click", async function() {
