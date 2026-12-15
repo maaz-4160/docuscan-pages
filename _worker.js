@@ -469,9 +469,7 @@ async function fastOcr(request, env, c) {
   }
 }
 
-  if(!pro&&cfg.limitEnabled!==false&&limit>0){const t=await tx(env,usagePath,v=>Number(v||0)+1);if(!t.committed)return err('Daily Fast OCR limit reached while processing',429);}
-  return new Response(pdf,{status:200,headers:{'content-type':'application/pdf','content-disposition':'attachment; filename="Fast_OCR.pdf"','cache-control':'no-store','Permissions-Policy':'camera=(self)'}});
-}
+  
 
 export async function onRequest({ request, env, params }) {
   const path=Array.isArray(params.path)?params.path.join('/'):String(params.path||'');
