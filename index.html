@@ -3112,155 +3112,7 @@ document.getElementById("organizer-back-btn").addEventListener("click", function
     document.getElementById("pdf-organizer-screen").style.display = "none";
 });
 
-// ---------- PDF TO JPG ----------
-document.getElementById("pdf-to-jpg-btn").addEventListener("click", async function() {
-    const access = await window.checkToolAccess("pdf2jpg", 1);
-    if (!access.allowed) return;
-    document.getElementById("pdf-to-jpg-modal").style.display = "flex";
-    document.getElementById("pdf-images-container").innerHTML = "";
-    document.getElementById("pdf-limit-msg").style.display = "none";
-    document.getElementById("pdf-file-input").value = "";
-});
 
-document.getElementById("close-pdf-jpg-modal").addEventListener("click", function() {
-    document.getElementById("pdf-to-jpg-modal").style.display = "none";
-});
-
-document.getElementById("select-pdf-btn").addEventListener("click", function() {
-    document.getElementById("pdf-file-input").click();
-});
-
-document.getElementById("pdf-file-input").addEventListener("change", async function(event) {
-    let file = event.target.files[0];
-    if (!file) return;
-
-    document.getElementById("pdf-loading").style.display = "block";
-    document.getElementById("select-pdf-btn").style.display = "none";
-    let container = document.getElementById("pdf-images-container");
-    container.innerHTML = "";
-
-    try {
-        let arrayBuffer = await file.arrayBuffer();
-        let pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
-
-        let totalPages = pdf.numPages;
-        const cfg = window.__appState.toolsConfig.pdf2jpg || {};
-        const pageLimit = window.__appState.isProUser ? totalPages : (cfg.pageLimit || 1);
-        let pagesToRender = Math.min(totalPages, pageLimit);
-
-        if (!window.__appState.isProUser && totalPages > pageLimit) {
-            document.getElementById("pdf-limit-msg").style.display = "block";
-        }
-
-        for (let i = 1; i <= pagesToRender; i++) {
-            let page = await pdf.getPage(i);
-            let viewport = page.getViewport({ scale: 2.0 });
-            let canvas = document.createElement("canvas");
-            let context = canvas.getContext("2d");
-            canvas.height = viewport.height;
-            canvas.width = viewport.width;
-            await page.render({ canvasContext: context, viewport: viewport }).promise;
-            let imgData = canvas.toDataURL("image/jpeg", 0.9);
-            container.innerHTML += `
-                <div style="background: #0F172A; padding: 10px; border-radius: 10px; text-align: center;">
-                    <img src="${imgData}" style="width: 100%; border-radius: 5px; margin-bottom: 10px;">
-                    <a href="${imgData}" download="Page_${i}.jpg" style="background: #2563EB; color: white; padding: 8px 15px; border-radius: 8px; text-decoration: none; font-size: 14px; font-weight: bold;">⬇️ Download JPG</a>
-                </div>
-            `;
-        }
-        await window.incrementToolUsage("pdf2jpg", 1);
-    } catch (error) {
-        console.error(error);
-        alert("PDF read error. Kripya sahi PDF select karein.");
-    } finally {
-        document.getElementById("pdf-loading").style.display = "none";
-        document.getElementById("select-pdf-btn").style.display = "block";
-    }
-});
-
-// BUY PRO PE LOGIN CHECK
-        document.getElementById("buy-pro-btn").addEventListener("click", function() {
-            if (localStorage.getItem("isGuest") === "true" || !localStorage.getItem("userEmail")) {
-                alert("🔒 PRO kharidne ke liye kripya Login/Signup karein.");
-                document.getElementById("home-screen").style.display = "none";
-                document.getElementById("login-screen").style.display = "flex";
-            } else {
-                document.getElementById("subscription-modal").style.display = "flex";
-            }
-        });
-document.getElementById("user-logout-btn").addEventListener("click", function() {
-    if(confirm("Kya aap logout karna chahte hain?")) {
-        localStorage.clear();
-        location.reload();
-    }
-});
-// ================= PDF TO JPG LOGIC =================
-document.getElementById("pdf-to-jpg-btn").addEventListener("click", async function() {
-    const access = await window.checkToolAccess("pdf2jpg", 1);
-    if (!access.allowed) return;
-    document.getElementById("pdf-to-jpg-modal").style.display = "flex";
-    document.getElementById("pdf-images-container").innerHTML = "";
-    document.getElementById("pdf-limit-msg").style.display = "none";
-    document.getElementById("pdf-file-input").value = "";
-});
-
-document.getElementById("close-pdf-jpg-modal").addEventListener("click", function() {
-    document.getElementById("pdf-to-jpg-modal").style.display = "none";
-});
-
-document.getElementById("select-pdf-btn").addEventListener("click", function() {
-    document.getElementById("pdf-file-input").click();
-});
-
-document.getElementById("pdf-file-input").addEventListener("change", async function(event) {
-    let file = event.target.files[0];
-    if (!file) return;
-
-    document.getElementById("pdf-loading").style.display = "block";
-    document.getElementById("select-pdf-btn").style.display = "none";
-    let container = document.getElementById("pdf-images-container");
-    container.innerHTML = "";
-
-    try {
-        let arrayBuffer = await file.arrayBuffer();
-        let pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
-
-        let totalPages = pdf.numPages;
-        // Dynamic page limit from config (fallback 1)
-        const cfg = window.__appState.toolsConfig.pdf2jpg || {};
-        const pageLimit = (window.__appState.isProUser) ? totalPages : (cfg.pageLimit || 1);
-        let pagesToRender = Math.min(totalPages, pageLimit);
-
-        if (!window.__appState.isProUser && totalPages > pageLimit) {
-            document.getElementById("pdf-limit-msg").style.display = "block";
-        }
-
-        for (let i = 1; i <= pagesToRender; i++) {
-            let page = await pdf.getPage(i);
-            let viewport = page.getViewport({ scale: 2.0 });
-            let canvas = document.createElement("canvas");
-            let context = canvas.getContext("2d");
-            canvas.height = viewport.height;
-            canvas.width = viewport.width;
-            await page.render({ canvasContext: context, viewport: viewport }).promise;
-            let imgData = canvas.toDataURL("image/jpeg", 0.9);
-            container.innerHTML += `
-                <div style="background: #0F172A; padding: 10px; border-radius: 10px; text-align: center;">
-                    <img src="${imgData}" style="width: 100%; border-radius: 5px; margin-bottom: 10px;">
-                    <a href="${imgData}" download="Page_${i}.jpg" style="background: #2563EB; color: white; padding: 8px 15px; border-radius: 8px; text-decoration: none; font-size: 14px; font-weight: bold;">⬇️ Download JPG</a>
-                </div>
-            `;
-        }
-        // Increment usage after successful conversion
-        await window.incrementToolUsage("pdf2jpg", 1);
-    } catch (error) {
-        console.error(error);
-        alert("PDF read karne mein error aaya. Kripya sahi PDF select karein.");
-    } finally {
-        document.getElementById("pdf-loading").style.display = "none";
-        document.getElementById("select-pdf-btn").style.display = "block";
-    }
-});
 
 // ================= SUPPORT CHAT LOGIC (Firebase UID + shared conversation path) =================
 let currentChatUser = localStorage.getItem("userId");
@@ -4593,71 +4445,209 @@ document.getElementById("organizer-back-btn").addEventListener("click", function
     document.getElementById("pdf-organizer-screen").style.display = "none";
 });
 
-// ---------- PDF TO JPG ----------
-document.getElementById("pdf-to-jpg-btn").addEventListener("click", async function() {
-    const access = await window.checkToolAccess("pdf2jpg", 1);
-    if (!access.allowed) return;
-    document.getElementById("pdf-to-jpg-modal").style.display = "flex";
-    document.getElementById("pdf-images-container").innerHTML = "";
-    document.getElementById("pdf-limit-msg").style.display = "none";
-    document.getElementById("pdf-file-input").value = "";
-});
 
-document.getElementById("close-pdf-jpg-modal").addEventListener("click", function() {
-    document.getElementById("pdf-to-jpg-modal").style.display = "none";
-});
+// ================= PDF TO JPG — SINGLE RENDER HANDLER =================
+(() => {
+    const fileInput = document.getElementById("pdf-file-input");
+    const selectButton = document.getElementById("select-pdf-btn");
+    const container = document.getElementById("pdf-images-container");
+    const modal = document.getElementById("pdf-to-jpg-modal");
+    const limitMessage = document.getElementById("pdf-limit-msg");
+    const loading = document.getElementById("pdf-loading");
 
-document.getElementById("select-pdf-btn").addEventListener("click", function() {
-    document.getElementById("pdf-file-input").click();
-});
+    if (!fileInput || !selectButton || !container || !modal) return;
 
-document.getElementById("pdf-file-input").addEventListener("change", async function(event) {
-    let file = event.target.files[0];
-    if (!file) return;
+    // Prevent duplicate event listeners.
+    if (window.__pdfToJpgHandlerInitialized) return;
+    window.__pdfToJpgHandlerInitialized = true;
 
-    document.getElementById("pdf-loading").style.display = "block";
-    document.getElementById("select-pdf-btn").style.display = "none";
-    let container = document.getElementById("pdf-images-container");
-    container.innerHTML = "";
+    // Open PDF to JPG modal.
+    document.getElementById("pdf-to-jpg-btn")?.addEventListener("click", async () => {
+        const access = await window.checkToolAccess("pdf2jpg", 1);
+        if (!access.allowed) return;
 
-    try {
-        let arrayBuffer = await file.arrayBuffer();
-        let pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+        modal.style.display = "flex";
+        container.replaceChildren();
+        if (limitMessage) limitMessage.style.display = "none";
+        fileInput.value = "";
+    });
 
-        let totalPages = pdf.numPages;
-        const cfg = window.__appState.toolsConfig.pdf2jpg || {};
-        const pageLimit = window.__appState.isProUser ? totalPages : (cfg.pageLimit || 1);
-        let pagesToRender = Math.min(totalPages, pageLimit);
+    // Close modal.
+    document.getElementById("close-pdf-jpg-modal")?.addEventListener("click", () => {
+        modal.style.display = "none";
+    });
 
-        if (!window.__appState.isProUser && totalPages > pageLimit) {
-            document.getElementById("pdf-limit-msg").style.display = "block";
+    // Select PDF.
+    selectButton.addEventListener("click", () => {
+        if (fileInput.dataset.processing !== "1") {
+            fileInput.click();
         }
+    });
 
-        for (let i = 1; i <= pagesToRender; i++) {
-            let page = await pdf.getPage(i);
-            let viewport = page.getViewport({ scale: 2.0 });
-            let canvas = document.createElement("canvas");
-            let context = canvas.getContext("2d");
-            canvas.height = viewport.height;
-            canvas.width = viewport.width;
-            await page.render({ canvasContext: context, viewport: viewport }).promise;
-            let imgData = canvas.toDataURL("image/jpeg", 0.9);
-            container.innerHTML += `
-                <div style="background: #0F172A; padding: 10px; border-radius: 10px; text-align: center;">
-                    <img src="${imgData}" style="width: 100%; border-radius: 5px; margin-bottom: 10px;">
-                    <a href="${imgData}" download="Page_${i}.jpg" style="background: #2563EB; color: white; padding: 8px 15px; border-radius: 8px; text-decoration: none; font-size: 14px; font-weight: bold;">⬇️ Download JPG</a>
-                </div>
-            `;
+    // Process selected PDF only once.
+    fileInput.addEventListener("change", async (event) => {
+        if (fileInput.dataset.processing === "1") return;
+
+        const file = event.target.files?.[0];
+        if (!file) return;
+
+        fileInput.dataset.processing = "1";
+        fileInput.disabled = true;
+        selectButton.disabled = true;
+
+        if (loading) loading.style.display = "block";
+        selectButton.style.display = "none";
+        container.replaceChildren();
+
+        let pdf = null;
+
+        try {
+            // Read PDF once.
+            const arrayBuffer = await file.arrayBuffer();
+
+            pdf = await pdfjsLib.getDocument({
+                data: new Uint8Array(arrayBuffer)
+            }).promise;
+
+            const totalPages = pdf.numPages;
+
+            // Read Admin settings and PRO status.
+            const cfg = window.__appState?.toolsConfig?.pdf2jpg || {};
+            const isPro = window.__appState?.isProUser === true;
+            const limitEnabled = cfg.limitEnabled !== false;
+
+            const configuredLimit = Number(cfg.pageLimit);
+            const pageLimit = Number.isFinite(configuredLimit)
+                ? Math.max(1, Math.floor(configuredLimit))
+                : 1;
+
+            // All pages render so locked pages can be shown.
+            const pagesToRender = totalPages;
+
+            // Determine how many pages can be downloaded.
+            const effectiveLimit =
+                (isPro || !limitEnabled)
+                    ? totalPages
+                    : pageLimit;
+
+            // Show free limit message.
+            if (limitMessage) {
+                limitMessage.style.display =
+                    (!isPro && limitEnabled && totalPages > effectiveLimit)
+                        ? "block"
+                        : "none";
+
+                const limitText = limitMessage.querySelector("p");
+
+                if (limitText) {
+                    limitText.textContent =
+                        `🔒 Free users can download only first ${effectiveLimit} page(s). Remaining pages are locked.`;
+                }
+
+                const limitButton = limitMessage.querySelector("button");
+
+                if (limitButton) {
+                    limitButton.style.display =
+                        (!isPro && limitEnabled && totalPages > effectiveLimit)
+                            ? "inline-block"
+                            : "none";
+                }
+            }
+
+            // Render each PDF page exactly once.
+            const fragment = document.createDocumentFragment();
+
+            for (let i = 1; i <= pagesToRender; i++) {
+                const page = await pdf.getPage(i);
+                const viewport = page.getViewport({ scale: 2 });
+
+                const canvas = document.createElement("canvas");
+                canvas.width = Math.ceil(viewport.width);
+                canvas.height = Math.ceil(viewport.height);
+
+                const context = canvas.getContext("2d", {
+                    alpha: false
+                });
+
+                await page.render({
+                    canvasContext: context,
+                    viewport
+                }).promise;
+
+                const imgData = canvas.toDataURL("image/jpeg", 0.9);
+
+                const card = document.createElement("div");
+                card.style.cssText =
+                    "background:#0F172A;padding:10px;border-radius:10px;text-align:center;";
+
+                const image = document.createElement("img");
+                image.src = imgData;
+                image.alt = `PDF Page ${i}`;
+                image.style.cssText =
+                    "width:100%;height:auto;border-radius:5px;margin-bottom:10px;";
+
+                let pageAction;
+
+                // Download allowed pages.
+                if (isPro || !limitEnabled || i <= effectiveLimit) {
+                    pageAction = document.createElement("a");
+                    pageAction.href = imgData;
+                    pageAction.download = `Page_${i}.jpg`;
+                    pageAction.textContent = "⬇️ Download JPG";
+                    pageAction.style.cssText =
+                        "display:inline-block;background:#2563EB;color:white;padding:8px 15px;border-radius:8px;text-decoration:none;font-size:14px;font-weight:bold;";
+                } else {
+                    // Lock pages beyond free limit.
+                    pageAction = document.createElement("button");
+                    pageAction.type = "button";
+                    pageAction.textContent = "🔒 Unlock with PRO";
+                    pageAction.style.cssText =
+                        "display:inline-block;background:#F59E0B;color:#111827;padding:8px 15px;border:0;border-radius:8px;font-size:14px;font-weight:bold;";
+
+                    pageAction.addEventListener("click", () => {
+                        document.getElementById("buy-pro-btn")?.click();
+                    });
+                }
+
+                card.append(image, pageAction);
+                fragment.appendChild(card);
+
+                // Release canvas memory.
+                canvas.width = 1;
+                canvas.height = 1;
+            }
+
+            // Add all rendered pages once.
+            container.replaceChildren(fragment);
+
+            // Count one conversion, not one count per page.
+            await window.incrementToolUsage("pdf2jpg", 1);
+
+        } catch (error) {
+            console.error("PDF to JPG error:", error);
+            alert("PDF read error. Kripya sahi PDF select karein.");
+            container.replaceChildren();
+
+        } finally {
+            if (pdf) {
+                try {
+                    await pdf.destroy();
+                } catch (e) {
+                    console.warn("PDF cleanup error:", e);
+                }
+            }
+
+            fileInput.value = "";
+            fileInput.dataset.processing = "0";
+            fileInput.disabled = false;
+            selectButton.disabled = false;
+
+            if (loading) loading.style.display = "none";
+            selectButton.style.display = "block";
         }
-        await window.incrementToolUsage("pdf2jpg", 1);
-    } catch (error) {
-        console.error(error);
-        alert("PDF read error. Kripya sahi PDF select karein.");
-    } finally {
-        document.getElementById("pdf-loading").style.display = "none";
-        document.getElementById("select-pdf-btn").style.display = "block";
-    }
-});
+    });
+})();
+
 // ================= STANDALONE MAGIC COLOR + SIGNATURE TOOLS =================
 (function initStandaloneDocumentTools(){
     const $ = id => document.getElementById(id);
