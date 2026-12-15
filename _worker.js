@@ -171,4 +171,37 @@ async function fastOcr(request,env,c) {
   const profile=await get(env,`users/${c.uid}`),cfg={...(DEFAULTS.fast_ocr_pdf||{}),...(await get(env,'settings/tools/fast_ocr_pdf')||{})}; if(!profile||profile.isBlocked)return err('Account unavailable or blocked',403);
   const pro=profile.isPro===true&&Number(profile.expiry||0)>now();if(cfg.isMaintenance)return err('Fast OCR is temporarily under maintenance',423);if(!pro&&cfg.isPremium)return err('Fast OCR requires an active PRO plan',403);
   const pageLimit=Number(cfg.pageLimit);if(!pro&&cfg.limitEnabled!==false&&pageLimit>0&&pages>pageLimit)return err(`Free users can process up to ${pageLimit} pages per Fast OCR request`,429);
-  const date=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digi
+  const date=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()), usagePath=`users/${c.uid}/dailyUsage/${date}/fast_ocr_pdf`, used=Number(await get(env,usagePath)||0), limit=Number(cfg.limit);
+  if(!pro&&cfg.limitEnabled!==false&&limit>0&&used+1>limit)return err(`Daily Fast OCR limit reached (${used}/${limit})`,429);
+  const form=new FormData();form.append('base64Image',`data:${mime};base64,${clean}`);form.append('language','auto');form.append('isCreateSearchablePdf','true');form.append('isSearchablePdfHideTextLayer','false');form.append('OCREngine','2');if(mime==='application/pdf')form.append('filetype','PDF');
+  const ocr=await fetch('https://api.ocr.space/parse/image',{method:'POST',headers:{apikey:key,Accept:'application/json'},body:form,signal:AbortSignal.timeout(120000)});let result;try{result=await ocr.json();}catch{return err('OCR provider returned an invalid response',502);}
+  if(!ocr.ok||result.IsErroredOnProcessing||!result.SearchablePDFURL)return err('OCR provider could not create the searchable PDF. Check API quota and input format.',502);
+  let url;try{url=new URL(result.SearchablePDFURL);}catch{return err('OCR provider returned an invalid PDF link',502);}if(url.protocol!=='https:'||!/(^|\.)ocr\.space$/i.test(url.hostname))return err('OCR provider returned an untrusted PDF link',502);
+  const download=await fetch(url,{signal:AbortSignal.timeout(60000)});if(!download.ok)return err('OCR completed but PDF download failed',502);let pdf=new Uint8Array(await download.arrayBuffer());if(pdf.length<5||new TextDecoder().decode(pdf.slice(0,5))!=='%PDF-')return err('OCR result was not a valid PDF',502);
+  if(aspect){try{const source=await PDFDocument.load(pdf), out=await PDFDocument.create(), margin=25, foot=16;for(const page of source.getPages()){const {width,height}=page.getSize(), contentWidth=Math.min(width,height*aspect), embedded=await out.embedPage(page,{left:0,bottom:foot,right:contentWidth,top:height}), target=out.addPage([595.28,841.89]), aw=545.28, ah=791.89, scale=Math.min(aw/contentWidth,ah/(height-foot)), w=contentWidth*scale,h=(height-foot)*scale;target.drawPage(embedded,{x:(595.28-w)/2,y:8+(ah-h)/2,width:w,height:h});}pdf=await out.save();}catch{ /* Keep provider PDF if optional formatting cannot be applied. */ }}
+  if(!pro&&cfg.limitEnabled!==false&&limit>0){const t=await tx(env,usagePath,v=>Number(v||0)+1);if(!t.committed)return err('Daily Fast OCR limit reached while processing',429);}
+  return new Response(pdf,{status:200,headers:{'content-type':'application/pdf','content-disposition':'attachment; filename="Fast_OCR.pdf"','cache-control':'no-store'}});
+}
+
+export async function onRequest({ request, env, params }) {
+  const path=Array.isArray(params.path)?params.path.join('/'):String(params.path||'');
+  if(request.method==='OPTIONS')return new Response(null,{status:204,headers:{'access-control-allow-origin':new URL(request.url).origin,'access-control-allow-methods':'POST,GET,OPTIONS','access-control-allow-headers':'authorization,content-type','access-control-max-age':'86400'}});
+  if(path==='health'&&request.method==='GET')return json({ok:true,service:'docuscan-api',backend:'firebase-realtime-database',project:env.FIREBASE_PROJECT_ID||'duescan-df67e'});
+  if(request.method!=='POST')return err('Method not allowed',405);
+  try {
+    if(path==='fast-ocr'){const c=await authContext(request,env);return await fastOcr(request,env,c);}
+    const c=await authContext(request,env,path==='admin');
+    if(path==='account')return await account(request,env,c);
+    const b=await parseBody(request,path==='fast-ocr'?7_500_000:256_000);
+    if(path==='usage')return await usage(env,c,b);
+    if(path==='redeem')return await redeem(env,c,b);
+    if(path==='payment-submit')return await paymentSubmit(env,c,b);
+    if(path==='admin')return await adminAction(env,c,b);
+    return err('API route not found',404);
+  } catch(e) { return err(e.message||'Request failed',e.status||500,e.code); }
+}
+export default {
+  async fetch(request, env, ctx) {
+    return onRequest({ request, env, ctx });
+  }
+                          }
