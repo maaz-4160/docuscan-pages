@@ -1,7 +1,7 @@
 import { PDFDocument } from 'pdf-lib';
 
 const DB_DEFAULT = 'https://duescan-df67e-default-rtdb.firebaseio.com';
-const json = (data, status = 200, extra = {}) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...extra } });
+const json = (data, status = 200, extra = {}) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'Permissions-Policy': 'camera=(self)', ...extra } });
 const err = (message, status = 400, code) => json({ error: message, ...(code ? { code } : {}) }, status);
 const now = () => Date.now();
 const cleanUid = v => typeof v === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(v);
@@ -107,6 +107,71 @@ async function account(request,env,c) {
 const DEFAULTS={scan:{isPremium:false,limit:10,limitEnabled:true,pageLimit:10},ocr:{isPremium:true},ocr_pdf:{isPremium:false,limit:1,limitEnabled:true,pageLimit:5},merge:{isPremium:false,limit:1,limitEnabled:true,fileLimit:2},split:{isPremium:false,limit:1,limitEnabled:true,pageLimit:1},compress:{isPremium:false,limit:3,limitEnabled:true,fileLimit:3},edit:{isPremium:true,limit:1,limitEnabled:true,pageLimit:3},organize:{isPremium:false,limit:1,limitEnabled:true,pageLimit:5},pdf2jpg:{isPremium:false,limit:1,limitEnabled:true,pageLimit:1},img2pdf:{isPremium:false,limit:5,limitEnabled:true,fileLimit:10},signature:{isPremium:true},lock:{isPremium:true},rename:{isPremium:true},magic_color:{isPremium:false,limit:2,limitEnabled:true,pageLimit:5},auto_crop:{isPremium:false,limit:3,limitEnabled:true,fileLimit:3},fast_ocr_pdf:{isPremium:false,limit:1,limitEnabled:true,pageLimit:3},pdf_to_word:{isPremium:false,limit:1,limitEnabled:true,pageLimit:5},word_to_pdf:{isPremium:false,limit:2,limitEnabled:true}};
 async function usage(env,c,b) {
   const tool=String(b.tool||''), action=String(b.action||'check'), count=Number(b.count||1), subKey=String(b.subKey||'');
+  if (!Object.hasOwn(DEFAULTS,tool)) return err('Unknown tool');
+  if (!['check','increment','per_call'].includes(action)||!Number.isInteger(count)||count<1||count>500) return err('Invalid usage request');
+  if (action==='per_call'&&!['fileLimit','pageLimit'].includes(subKey)) return err('Invalid per-operation limit type');
+  const [profile,cfgRaw]=await Promise.all([get(env,`users/${c.uid}`),get(env,`settings/tools/${tool}`)]); const cfg={...DEFAULTS[tool],...(cfgRaw||{})};
+  if (!profile||profile.isBlocked) return err('Account unavailable',403);
+  const pro=profile.isPro===true&&Number(profile.expiry||0)>now();
+  if (cfg.isMaintenance===true) return err('This tool is temporarily under maintenance',423,'maintenance');
+  if (!pro&&cfg.isPremium===true) return err('This tool requires PRO',403,'premium');
+  if (action==='per_call') { const limit=Number(cfg[subKey]); return json(!pro&&cfg.limitEnabled!==false&&limit>0&&count>limit?{allowed:false,reason:'per_call',limit}:{allowed:true}); }
+  const date=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()); const p=`users/${c.uid}/dailyUsage/${date}/${tool}`;
+  if (action==='check') { const used=Number(await get(env,p)||0), limit=Number(cfg.limit); return json(!pro&&cfg.limitEnabled!==false&&limit>0&&used+count>limit?{allowed:false,reason:'limit',used,limit}:{allowed:true,used,limit:pro?null:limit}); }
+  if (pro||cfg.limitEnabled===false||!(Number(cfg.limit)>0)) return json({ok:true,pro});
+  const result=await tx(env,p,v=>{const used=Number(v||0);return used+count>Number(cfg.limit)?undefined:used+count;});
+  return result.committed?json({ok:true,used:Number(result.snapshot||0)}):json({ok:false,allowed:false,reason:'limit',used:Number(result.snapshot||0),limit:Number(cfg.limit)},409);
+}
+function daysFor(plan) { const p=String(plan||'').trim().toLowerCase().replace(/[_-]+/g,' ').replace(/\s+/g,' '); if (/yearly|annual|1 year/.test(p)) return 365; if (/monthly|1 month/.test(p)) return 30; const d=p.match(/(\d{1,4})\s*days?/); if(d)return Number(d[1]); const m=p.match(/(\d{1,3})\s*months?/); return m?Number(m[1])*30:0; }
+async function redeem(env,c,b) {
+  const code=String(b.code||'').trim().toUpperCase(); if(!/^[A-Z0-9_-]{4,40}$/.test(code)) return err('Invalid code format');
+  let duration=0; const claim=await tx(env,`redeemCodes/${code}`,v=>{if(!v||v.isUsed===true||String(v.status||'').toLowerCase()==='used')return undefined;const t=now(),expires=Number(v.expiresAt||v.expiry||0);if((expires>0&&expires<=t)||v.isActive===false||['expired','disabled'].includes(String(v.status||'').toLowerCase()))return undefined;const minutes=Number(v.minutes||(Number(v.days||0)*1440));if(!Number.isFinite(minutes)||minutes<1||minutes>5256000)return undefined;duration=minutes;return {...v,isUsed:true,status:'used',usedBy:c.uid,usedAt:t};});
+  if(!claim.committed||!duration) return err('Code invalid, expired, or already used',409);
+  let expiry=0; const profile=await tx(env,`users/${c.uid}`,p=>{if(!p||p.isBlocked)return undefined;expiry=Math.max(now(),Number(p.expiry||0))+duration*60000;return {...p,isPro:true,expiry,planType:(claim.snapshot.displayText||`${duration} minutes`)+' PRO'};});
+  if(!profile.committed){await patch(env,`redeemCodes/${code}`,{isUsed:false,status:'unused',usedBy:null,usedAt:null});return err('Account unavailable',403);}
+  await put(env,`users/${c.uid}/history/${now()}`,{plan:`Redeem Code (${code})`,amount:0,date:now(),status:'approved'}); return json({ok:true,expiry});
+}
+async function paymentSubmit(env,c,b) {
+  const utr=String(b.utr||'').trim(),amount=Number(b.amount),plan=String(b.plan||'').trim().slice(0,80);
+  if(!/^[A-Za-z0-9]{10,30}$/.test(utr)||!Number.isFinite(amount)||amount<=0||amount>1000000||!plan)return err('Invalid payment details');
+  const profile=await get(env,`users/${c.uid}`); if(!profile||profile.isBlocked)return err('Account blocked',403);
+  const result=await tx(env,`payments/${c.uid}`,old=>old?.status==='pending'?undefined:{userId:c.uid,name:String(profile.name||c.decoded.email||'User').slice(0,100),utr,amount,plan,status:'pending',type:'topup',timestamp:now()});
+  return result.committed?json({ok:true}):err('A payment request is already pending',409);
+}
+async function adminAction(env,c,b) {
+  const action=String(b.action||''), uid=String(b.userId||b.uid||''); if(!cleanUid(uid))return err('Invalid target user ID'); const up=`users/${uid}`;
+  if(action==='approvePayment') {
+    const utr=String(b.utr||'').trim(); if(!/^[A-Za-z0-9]{10,30}$/.test(utr))return err('Invalid UTR');
+    const payments=await get(env,'payments')||{}; let path=`payments/${uid}`, payment=await get(env,path);
+    const match=p=>p&&String(p.userId||uid)===uid&&String(p.utr??p.UTR??'').trim()===utr&&['pending','processing'].includes(String(p.status??'pending').toLowerCase());
+    if(!match(payment)){let found=null;for(const [k,v] of Object.entries(payments)){if(match(v)){found=`payments/${k}`;payment=v;break;}if(v&&typeof v==='object')for(const [rk,rv] of Object.entries(v))if(match(rv)){found=`payments/${k}/${rk}`;payment=rv;break;}if(found)break;}if(found)path=found;}
+    if(!match(payment))return err('Matching pending payment not found',409,'payment_record_not_found');
+    const days=daysFor(payment.plan), amount=Number(payment.amount); if(!Number.isInteger(days)||days<1||days>3650||!Number.isFinite(amount)||amount<=0)return err('Payment plan or amount is invalid');
+    const key=utr.replace(/[.#$\[\]/]/g,'_'); const claim=await tx(env,`transactions/${key}`,old=>old&&(old.utr!==utr||old.userId!==uid||old.status==='approved')?undefined:(old||{userId:uid,utr,amount,plan:payment.plan,status:'processing',date:now(),approvedBy:c.uid})); if(!claim.committed)return err('This UTR has already been used',409);
+    const update=await tx(env,up,p=>{if(!p||p.isBlocked)return undefined;if(p.lastPaymentUTR===utr)return p;return {...p,isPro:true,expiry:Math.max(now(),Number(p.expiry||0))+days*86400000,planType:String(payment.plan||`${days} Days PRO`),lastPaymentUTR:utr,lastPaymentAt:now()};});
+    if(!update.committed||!update.snapshot||update.snapshot.isBlocked){await del(env,`transactions/${key}`);return err('Target user profile missing or blocked',403);}
+    await patch(env,`transactions/${key}`,{status:'approved',expiry:Number(update.snapshot.expiry||0),approvedAt:now(),approvedBy:c.uid}); await del(env,path); await put(env,`${up}/history/${now()}`,{plan:String(payment.plan||`${days} Days PRO`),amount,utr,date:now(),status:'approved'});
+    return json({ok:true,userId:uid,isPro:true,expiry:Number(update.snapshot.expiry||0),days});
+  }
+  if(action==='grantPro'){const days=Number(b.days||30);if(!Number.isInteger(days)||days<1||days>3650)return err('Invalid PRO duration');const r=await tx(env,up,p=>!p||p.isBlocked?undefined:{...p,isPro:true,expiry:Math.max(now(),Number(p.expiry||0))+days*86400000,planType:`${days} Days PRO (Admin)`});return r.committed?json({ok:true,expiry:r.snapshot.expiry}):err('User profile not found or blocked',404);}
+  if(action==='revokePro'){await patch(env,up,{isPro:false,expiry:0,planType:'FREE'});return json({ok:true});}
+  if(action==='toggleBlock'){const blocked=b.blocked===true, p=await get(env,up);if(!p)return err('User profile not found',404);await patch(env,up,{isBlocked:blocked});return json({ok:true,isBlocked:blocked});}
+  if(action==='resetUsage'){const p=await get(env,up);if(!p)return err('User profile not found',404);await patch(env,up,{usage:null,dailyUsage:null});return json({ok:true});}
+  if(action==='resetPin'){const p=await get(env,up);if(!p)return err('User profile not found',404);const t=now();await put(env,`${up}/resetPin`,true);await put(env,`messages/${uid}/chats/${t}`,{sender:'admin',text:'🔓 Aapka PIN reset kar diya gaya hai. App khulte hi naya PIN set karein.',timestamp:t,status:'sent'});await patch(env,`messages/${uid}`,{lastMessage:'Admin: PIN reset',lastTimestamp:t,unreadByUser:true});return json({ok:true});}
+  if(action==='rejectPayment'){const p=await get(env,`payments/${uid}`);if(!p)return err('Payment request not found',404);if(p.status==='processing')return err('Payment is currently being processed',409);await del(env,`payments/${uid}`);return json({ok:true});}
+  return err('Unknown admin action');
+}
+async function fastOcr(request,env,c) {
+  const key=env.OCR_API_KEY||env.OCR_SPACE_API_KEY; if(!key)return err('OCR_API_KEY Secret is not configured',503);
+  const b=await parseBody(request,7_500_000), file=b.fileBase64, mime=b.mimeType;
+  if(typeof file!=='string'||!file.length||file.length>5_600_000)return err('File is empty or too large; use a file under about 4 MB');
+  if(!['image/jpeg','image/png','image/tiff','application/pdf'].includes(mime))return err('Unsupported file type. Use PDF, JPG, PNG, or TIFF');
+  const clean=file.replace(/\s/g,'').replace(/^data:[^,]+,/,''); let bytes; try{bytes=Uint8Array.from(atob(clean),x=>x.charCodeAt(0));}catch{return err('Invalid base64 file data');}
+  let pages=1, aspect=null; if(mime==='application/pdf'){try{const src=await PDFDocument.load(bytes);pages=src.getPageCount();const p=src.getPages()[0];if(p)aspect=p.getWidth()/p.getHeight();}catch{return err('Invalid or encrypted PDF');}}
+  const profile=await get(env,`users/${c.uid}`),cfg={...(DEFAULTS.fast_ocr_pdf||{}),...(await get(env,'settings/tools/fast_ocr_pdf')||{})}; if(!profile||profile.isBlocked)return err('Account unavailable or blocked',403);
+  const pro=profile.isPro===true&&Number(profile.expiry||0)>now();if(cfg.isMaintenance)return err('Fast OCR is temporarily under maintenance',423);if(!pro&&cfg.isPremium)return err('Fast OCR requires an active PRO plan',403);
+  const pageLimit=Number(cfg.pageLimit);if(!pro&&cfg.limitEnabled!==false&&pageLimit>0&&pages>pageLimit)return err(`Free users can process up to ${pageLimit} pages per Fast OCR request`,429);
+  const date=new Intl.DateTimeFormat('en-CA',{timeZone:'AsisubKey||'');
   if (!Object.hasOwn(DEFAULTS,tool)) return err('Unknown tool');
   if (!['check','increment','per_call'].includes(action)||!Number.isInteger(count)||count<1||count>500) return err('Invalid usage request');
   if (action==='per_call'&&!['fileLimit','pageLimit'].includes(subKey)) return err('Invalid per-operation limit type');
