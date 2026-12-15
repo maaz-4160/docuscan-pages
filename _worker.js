@@ -103,7 +103,9 @@ async function account(request,env,c) {
   if (profile.isBlocked) return err('This account is blocked',403);
   return json({ok:true,uid:c.uid,profile});
 }
+
 const DEFAULTS={scan:{isPremium:false,limit:10,limitEnabled:true,pageLimit:10},ocr:{isPremium:true},ocr_pdf:{isPremium:false,limit:1,limitEnabled:true,pageLimit:5},merge:{isPremium:false,limit:1,limitEnabled:true,fileLimit:2},split:{isPremium:false,limit:1,limitEnabled:true,pageLimit:1},compress:{isPremium:false,limit:3,limitEnabled:true,fileLimit:3},edit:{isPremium:true,limit:1,limitEnabled:true,pageLimit:3},organize:{isPremium:false,limit:1,limitEnabled:true,pageLimit:5},pdf2jpg:{isPremium:false,limit:1,limitEnabled:true,pageLimit:1},img2pdf:{isPremium:false,limit:5,limitEnabled:true,fileLimit:10},signature:{isPremium:true},lock:{isPremium:true},rename:{isPremium:true},magic_color:{isPremium:false,limit:2,limitEnabled:true,pageLimit:5},auto_crop:{isPremium:false,limit:3,limitEnabled:true,fileLimit:3},fast_ocr_pdf:{isPremium:false,limit:1,limitEnabled:true,pageLimit:3},pdf_to_word:{isPremium:false,limit:1,limitEnabled:true,pageLimit:5},word_to_pdf:{isPremium:false,limit:2,limitEnabled:true}};
+
 async function usage(env,c,b) {
   const tool=String(b.tool||''), action=String(b.action||'check'), count=Number(b.count||1), subKey=String(b.subKey||'');
   if (!Object.hasOwn(DEFAULTS,tool)) return err('Unknown tool');
@@ -121,7 +123,9 @@ async function usage(env,c,b) {
   const result=await tx(env,p,v=>{const used=Number(v||0);return used+count>Number(cfg.limit)?undefined:used+count;});
   return result.committed?json({ok:true,used:Number(result.snapshot||0)}):json({ok:false,allowed:false,reason:'limit',used:Number(result.snapshot||0),limit:Number(cfg.limit)},409);
 }
+
 function daysFor(plan) { const p=String(plan||'').trim().toLowerCase().replace(/[_-]+/g,' ').replace(/\s+/g,' '); if (/yearly|annual|1 year/.test(p)) return 365; if (/monthly|1 month/.test(p)) return 30; const d=p.match(/(\d{1,4})\s*days?/); if(d)return Number(d[1]); const m=p.match(/(\d{1,3})\s*months?/); return m?Number(m[1])*30:0; }
+
 async function redeem(env,c,b) {
   const code=String(b.code||'').trim().toUpperCase(); if(!/^[A-Z0-9_-]{4,40}$/.test(code)) return err('Invalid code format');
   let duration=0; const claim=await tx(env,`redeemCodes/${code}`,v=>{if(!v||v.isUsed===true||String(v.status||'').toLowerCase()==='used')return undefined;const t=now(),expires=Number(v.expiresAt||v.expiry||0);if((expires>0&&expires<=t)||v.isActive===false||['expired','disabled'].includes(String(v.status||'').toLowerCase()))return undefined;const minutes=Number(v.minutes||(Number(v.days||0)*1440));if(!Number.isFinite(minutes)||minutes<1||minutes>5256000)return undefined;duration=minutes;return {...v,isUsed:true,status:'used',usedBy:c.uid,usedAt:t};});
@@ -130,6 +134,7 @@ async function redeem(env,c,b) {
   if(!profile.committed){await patch(env,`redeemCodes/${code}`,{isUsed:false,status:'unused',usedBy:null,usedAt:null});return err('Account unavailable',403);}
   await put(env,`users/${c.uid}/history/${now()}`,{plan:`Redeem Code (${code})`,amount:0,date:now(),status:'approved'}); return json({ok:true,expiry});
 }
+
 async function paymentSubmit(env,c,b) {
   const utr=String(b.utr||'').trim(),amount=Number(b.amount),plan=String(b.plan||'').trim().slice(0,80);
   if(!/^[A-Za-z0-9]{10,30}$/.test(utr)||!Number.isFinite(amount)||amount<=0||amount>1000000||!plan)return err('Invalid payment details');
@@ -137,6 +142,7 @@ async function paymentSubmit(env,c,b) {
   const result=await tx(env,`payments/${c.uid}`,old=>old?.status==='pending'?undefined:{userId:c.uid,name:String(profile.name||c.decoded.email||'User').slice(0,100),utr,amount,plan,status:'pending',type:'topup',timestamp:now()});
   return result.committed?json({ok:true}):err('A payment request is already pending',409);
 }
+
 async function adminAction(env,c,b) {
   const action=String(b.action||''), uid=String(b.userId||b.uid||''); if(!cleanUid(uid))return err('Invalid target user ID'); const up=`users/${uid}`;
   if(action==='approvePayment') {
@@ -160,6 +166,7 @@ async function adminAction(env,c,b) {
   if(action==='rejectPayment'){const p=await get(env,`payments/${uid}`);if(!p)return err('Payment request not found',404);if(p.status==='processing')return err('Payment is currently being processed',409);await del(env,`payments/${uid}`);return json({ok:true});}
   return err('Unknown admin action');
 }
+
 async function fastOcr(request,env,c) {
   const key=env.OCR_API_KEY||env.OCR_SPACE_API_KEY; if(!key)return err('OCR_API_KEY Secret is not configured',503);
   const b=await parseBody(request,7_500_000), file=b.fileBase64, mime=b.mimeType;
@@ -167,7 +174,15 @@ async function fastOcr(request,env,c) {
   if(!['image/jpeg','image/png','image/tiff','application/pdf'].includes(mime))return err('Unsupported file type. Use PDF, JPG, PNG, or TIFF');
   const clean=file.replace(/\s/g,'').replace(/^data:[^,]+,/, '');
   let bytes; try{bytes=Uint8Array.from(atob(clean),x=>x.charCodeAt(0));}catch{return err('Invalid base64 file data');}
-  let pages=1, aspect=null; if(mime==='application/pdf'){try{const src=await PDFDocument.load(bytes);pages=src.getPageCount();const p=src.getPages()[0];if(p)aspect=p.getWidth()/p.getHeight();}catch{return err('Invalid or encrypted PDF');}}
+  let pages=1;
+  if(mime==='application/pdf'){
+    try {
+      const inputPdf = await PDFDocument.load(bytes);
+      pages = inputPdf.getPageCount();
+    } catch {
+      return err('Invalid or encrypted PDF');
+    }
+  }
   const profile=await get(env,`users/${c.uid}`),cfg={...(DEFAULTS.fast_ocr_pdf||{}),...(await get(env,'settings/tools/fast_ocr_pdf')||{})}; if(!profile||profile.isBlocked)return err('Account unavailable or blocked',403);
   const pro=profile.isPro===true&&Number(profile.expiry||0)>now();if(cfg.isMaintenance)return err('Fast OCR is temporarily under maintenance',423);if(!pro&&cfg.isPremium)return err('Fast OCR requires an active PRO plan',403);
   const pageLimit=Number(cfg.pageLimit);if(!pro&&cfg.limitEnabled!==false&&pageLimit>0&&pages>pageLimit)return err(`Free users can process up to ${pageLimit} pages per Fast OCR request`,429);
@@ -178,14 +193,65 @@ async function fastOcr(request,env,c) {
   if(!ocr.ok||result.IsErroredOnProcessing||!result.SearchablePDFURL)return err('OCR provider could not create the searchable PDF. Check API quota and input format.',502);
   let url;try{url=new URL(result.SearchablePDFURL);}catch{return err('OCR provider returned an invalid PDF link',502);}if(url.protocol!=='https:'||!/(^|\.)ocr\.space$/i.test(url.hostname))return err('OCR provider returned an untrusted PDF link',502);
   const download=await fetch(url,{signal:AbortSignal.timeout(60000)});if(!download.ok)return err('OCR completed but PDF download failed',502);let pdf=new Uint8Array(await download.arrayBuffer());if(pdf.length<5||new TextDecoder().decode(pdf.slice(0,5))!=='%PDF-')return err('OCR result was not a valid PDF',502);
-  if(aspect){try{const source=await PDFDocument.load(pdf), out=await PDFDocument.create(), margin=25, foot=16;for(const page of source.getPages()){const {width,height}=page.getSize(), contentWidth=Math.min(width,height*aspect), embedded=await out.embedPage(page,{left:0,bottom:foot,right:contentWidth,top:height}), target=out.addPage([595.28,841.89]), aw=545.28, ah=791.89, scale=Math.min(aw/contentWidth,ah/(height-foot)), w=contentWidth*scale,h=(height-foot)*scale;target.drawPage(embedded,{x:(595.28-w)/2,y:8+(ah-h)/2,width:w,height:h});}pdf=await out.save();}catch{}}
+
+  // Center every OCR result page on an A4 canvas.
+  // Preserve the full original content and its aspect ratio.
+  // Handle portrait, landscape, and mixed-orientation PDFs.
+  try {
+    const sourcePdf = await PDFDocument.load(pdf);
+    const centeredPdf = await PDFDocument.create();
+    const margin = 28;
+    const a4Portrait = { width: 595.28, height: 841.89 };
+
+    for (const sourcePage of sourcePdf.getPages()) {
+      const { width: sourceWidth, height: sourceHeight } = sourcePage.getSize();
+
+      if (!Number.isFinite(sourceWidth) || !Number.isFinite(sourceHeight) ||
+          sourceWidth <= 0 || sourceHeight <= 0) {
+        throw new Error('Invalid source page dimensions');
+      }
+
+      const landscape = sourceWidth > sourceHeight;
+      const pageWidth = landscape ? a4Portrait.height : a4Portrait.width;
+      const pageHeight = landscape ? a4Portrait.width : a4Portrait.height;
+
+      const availableWidth = pageWidth - margin * 2;
+      const availableHeight = pageHeight - margin * 2;
+
+      const scale = Math.min(
+        availableWidth / sourceWidth,
+        availableHeight / sourceHeight
+      );
+
+      const drawWidth = sourceWidth * scale;
+      const drawHeight = sourceHeight * scale;
+      const x = (pageWidth - drawWidth) / 2;
+      const y = (pageHeight - drawHeight) / 2;
+
+      const embeddedPage = await centeredPdf.embedPage(sourcePage);
+      const targetPage = centeredPdf.addPage([pageWidth, pageHeight]);
+
+      targetPage.drawPage(embeddedPage, {
+        x,
+        y,
+        width: drawWidth,
+        height: drawHeight
+      });
+    }
+
+    pdf = await centeredPdf.save();
+  } catch (formatError) {
+    console.error('Fast OCR PDF centering failed:', formatError);
+    return err('OCR PDF formatting failed. Please try again; the unformatted PDF was not delivered.', 502);
+  }
+
   if(!pro&&cfg.limitEnabled!==false&&limit>0){const t=await tx(env,usagePath,v=>Number(v||0)+1);if(!t.committed)return err('Daily Fast OCR limit reached while processing',429);}
   return new Response(pdf,{status:200,headers:{'content-type':'application/pdf','content-disposition':'attachment; filename="Fast_OCR.pdf"','cache-control':'no-store','Permissions-Policy':'camera=(self)'}});
 }
 
 export async function onRequest({ request, env, params }) {
   const path=Array.isArray(params.path)?params.path.join('/'):String(params.path||'');
-  if(request.method==='OPTIONS')return new Response(null,{status:204,headers:{'access-control-allow-origin':new URL(request.url).origin,'access-control-allow-methods':'POST,GET,OPTIONS','access-control-allow-headers':'authorization,content-type','access-control-max-age':'86400','Permissions-Policy':'camera=(self)'}});
+  if(request.method==='OPTIONS')return new Response(null,{status:204,headers:{'access-control-allow-origin':new URL(request.url).origin,'access-control-allow-methods':'POST,GET,OPTIONS','access-control-allow-headers':'authorization,content-type','access-control-max-age':'86400','Permissions-Policy':'camera=(self)'});
   if(path==='health'&&request.method==='GET')return json({ok:true,service:'docuscan-api',backend:'firebase-realtime-database',project:env.FIREBASE_PROJECT_ID||'duescan-df67e'});
   if(request.method!=='POST')return err('Method not allowed',405);
   try {
