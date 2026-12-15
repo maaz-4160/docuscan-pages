@@ -1,7 +1,7 @@
 import { PDFDocument } from 'pdf-lib';
 
 const DB_DEFAULT = 'https://duescan-df67e-default-rtdb.firebaseio.com';
-const json = (data, status = 200, extra = {}) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...extra } });
+const json = (data, status = 200, extra = {}) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'Permissions-Policy': 'camera=(self)', ...extra } });
 const err = (message, status = 400, code) => json({ error: message, ...(code ? { code } : {}) }, status);
 const now = () => Date.now();
 const cleanUid = v => typeof v === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(v);
@@ -180,9 +180,26 @@ async function fastOcr(request,env,c) {
   const download=await fetch(url,{signal:AbortSignal.timeout(60000)});if(!download.ok)return err('OCR completed but PDF download failed',502);let pdf=new Uint8Array(await download.arrayBuffer());if(pdf.length<5||new TextDecoder().decode(pdf.slice(0,5))!=='%PDF-')return err('OCR result was not a valid PDF',502);
   if(aspect){try{const source=await PDFDocument.load(pdf), out=await PDFDocument.create(), margin=25, foot=16;for(const page of source.getPages()){const {width,height}=page.getSize(), contentWidth=Math.min(width,height*aspect), embedded=await out.embedPage(page,{left:0,bottom:foot,right:contentWidth,top:height}), target=out.addPage([595.28,841.89]), aw=545.28, ah=791.89, scale=Math.min(aw/contentWidth,ah/(height-foot)), w=contentWidth*scale,h=(height-foot)*scale;target.drawPage(embedded,{x:(595.28-w)/2,y:8+(ah-h)/2,width:w,height:h});}pdf=await out.save();}catch{ /* Keep provider PDF if optional formatting cannot be applied. */ }}
   if(!pro&&cfg.limitEnabled!==false&&limit>0){const t=await tx(env,usagePath,v=>Number(v||0)+1);if(!t.committed)return err('Daily Fast OCR limit reached while processing',429);}
-  return new Response(pdf,{status:200,headers:{'content-type':'application/pdf','content-disposition':'attachment; filename="Fast_OCR.pdf"','cache-control':'no-store'}});
+  return new Response(pdf,{status:200,headers:{'content-type':'application/pdf','content-disposition':'attachment; filename="Fast_OCR.pdf"','cache-control':'no-store','Permissions-Policy':'camera=(self)'}});
 }
 
+export async function onRequest({ request, env, params }) {
+  const path=Array.isArray(params.path)?params.path.join('/'):String(params.path||'');
+  if(request.method==='OPTIONS')return new Response(null,{status:204,headers:{'access-control-allow-origin':new URL(request.url).origin,'access-control-allow-methods':'POST,GET,OPTIONS','access-control-allow-headers':'authorization,content-type','access-control-max-age':'86400','Permissions-Policy':'camera=(self)'}});
+  if(path==='health'&&request.method==='GET')return json({ok:true,service:'docuscan-api',backend:'firebase-realtime-database',project:env.FIREBASE_PROJECT_ID||'duescan-df67e'});
+  if(request.method!=='POST')return err('Method not allowed',405);
+  try {
+    if(path==='fast-ocr'){const c=await authContext(request,env);return await fastOcr(request,env,c);}
+    const c=await authContext(request,env,path==='admin');
+    if(path==='account')return await account(request,env,c);
+    const b=await parseBody(request,path==='fast-ocr'?7_500_000:256_000);
+    if(path==='usage')return await usage(env,c,b);
+    if(path==='redeem')return await redeem(env,c,b);
+    if(path==='payment-submit')return await paymentSubmit(env,c,b);
+    if(path==='admin')return await adminAction(env,c,b);
+    return err('API route not found',404);
+  } catch(e) { return err(e.message||'Request failed',e.status||500,e.code); }
+}
 export async function onRequest({ request, env, params }) {
   const path=Array.isArray(params.path)?params.path.join('/'):String(params.path||'');
   if(request.method==='OPTIONS')return new Response(null,{status:204,headers:{'access-control-allow-origin':new URL(request.url).origin,'access-control-allow-methods':'POST,GET,OPTIONS','access-control-allow-headers':'authorization,content-type','access-control-max-age':'86400'}});
@@ -199,4 +216,4 @@ export async function onRequest({ request, env, params }) {
     if(path==='admin')return await adminAction(env,c,b);
     return err('API route not found',404);
   } catch(e) { return err(e.message||'Request failed',e.status||500,e.code); }
-}
+      }
