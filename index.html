@@ -77,7 +77,7 @@ window.onAuthStateChanged = onAuthStateChanged;
                 const detail = result.error || ('Secure request failed (' + response.status + ')');
                 const error = new Error(detail + (result.code ? ' [' + result.code + ']' : ''));
                 error.statusCode = response.status;
-                error.reason = result.reason || '';
+                error.reason = result.reason || result.code || '';
                 throw error;
             }
             return result;
@@ -538,7 +538,9 @@ window.incrementToolUsage = async function(toolName, count = 1) {
             window.__appState.usage[toolName] = Number(result.used || 0);
             return true;
         } catch (error) {
-            console.warn('Cloud usage save unavailable; counting on this device:', error);
+            console.error('Cloud usage save failed:', error);
+            alert('Usage Firebase mein save nahi hua. Internet/server check karke dobara try karein.');
+            return false;
         }
     }
 
