@@ -1,5 +1,7 @@
 name = "docuscan-pages"
-pages_build_output_dir = "."
+[assets]
+directory = "."
+binding = "ASSETS"
 compatibility_date = "2026-12-14"
 compatibility_flags = ["nodejs_compat"]
 
